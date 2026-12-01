@@ -550,7 +550,7 @@ export default function AdminDashboardPage() {
                 <div className="min-w-0">
                   <p className="text-sm font-black truncate">{adminFullName}</p>
                   <p className="text-[11px] text-sky-200 truncate">
-                    {user?.email || 'admin@oceanea.com'}
+                    {user?.email || 'admin@shopbotaz.com'}
                   </p>
                   <span className="inline-block mt-1 text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500/25 text-amber-200 border border-amber-400/30">
                     Admin Console
@@ -559,8 +559,8 @@ export default function AdminDashboardPage() {
               </div>
             </div>
 
-            {/* 7 Navigation Items */}
-            <nav className="p-3 space-y-1">
+            {/* 7 Navigation Items: Horizontal scrollable bar on mobile/tablet, vertical sidebar on lg+ */}
+            <nav className="p-2.5 lg:p-3 flex lg:flex-col gap-1.5 lg:gap-1 overflow-x-auto lg:overflow-visible">
               {navItems.map((item) => {
                 const Icon = item.icon;
                 const isActive = activeSection === item.key;
@@ -572,24 +572,24 @@ export default function AdminDashboardPage() {
                       setActiveSection(item.key);
                       setSearchTerm('');
                     }}
-                    className={`w-full flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all ${
+                    className={`flex-shrink-0 lg:w-full flex items-center justify-between gap-2 px-3 lg:px-3.5 py-2 lg:py-2.5 rounded-xl text-xs lg:text-sm font-semibold transition-all whitespace-nowrap ${
                       isActive
                         ? 'bg-slate-900 text-white shadow-sm'
-                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                        : 'text-slate-600 bg-slate-50 lg:bg-transparent hover:bg-slate-100 hover:text-slate-900'
                     }`}
                   >
-                    <span className="flex items-center gap-2.5 truncate">
+                    <span className="flex items-center gap-2 lg:gap-2.5">
                       <Icon className={`w-4 h-4 flex-shrink-0 ${isActive ? 'text-sky-300' : item.color}`} />
-                      <span className="truncate">{item.label}</span>
+                      <span>{item.label}</span>
                     </span>
                     {item.badge !== undefined && (
                       <span
-                        className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                        className={`text-[10px] lg:text-[11px] font-bold px-2 py-0.5 rounded-full ${
                           item.key === 'INQUIRIES' && newInquiriesCount > 0
                             ? 'bg-rose-500 text-white'
                             : isActive
                               ? 'bg-white/20 text-white'
-                              : 'bg-slate-100 text-slate-600'
+                              : 'bg-slate-200/70 lg:bg-slate-100 text-slate-600'
                         }`}
                       >
                         {item.badge}
@@ -599,7 +599,7 @@ export default function AdminDashboardPage() {
                 );
               })}
 
-              <div className="pt-3 mt-3 border-t border-slate-100 space-y-1">
+              <div className="hidden lg:block pt-3 mt-3 border-t border-slate-100 space-y-1">
                 <Link
                   href="/"
                   className="flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:bg-slate-50 hover:text-ocean-700 transition-colors"

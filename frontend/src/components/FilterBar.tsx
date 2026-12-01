@@ -132,11 +132,13 @@ export function FilterBar() {
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3">
           {currentType !== 'INDICATOR' && currentType !== 'SIGNAL' && (
-            <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
-              <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
-              <span className="text-xs text-slate-500 font-medium">Winrate EA:</span>
+            <div className="flex items-center justify-between sm:justify-start gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 sm:py-1.5">
+              <div className="flex items-center gap-1.5">
+                <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
+                <span className="text-xs text-slate-500 font-medium">Winrate EA:</span>
+              </div>
               <select
                 value={currentMinWinRate}
                 onChange={(e) => updateFilter('minWinRate', e.target.value)}
@@ -150,9 +152,11 @@ export function FilterBar() {
             </div>
           )}
 
-          <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
-            <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
-            <span className="text-xs text-slate-500 font-medium">Sắp xếp:</span>
+          <div className="flex items-center justify-between sm:justify-start gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 sm:py-1.5">
+            <div className="flex items-center gap-1.5">
+              <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
+              <span className="text-xs text-slate-500 font-medium">Sắp xếp:</span>
+            </div>
             <select
               value={currentSort}
               onChange={(e) => updateFilter('sort', e.target.value)}

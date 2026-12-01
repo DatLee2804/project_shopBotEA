@@ -6,9 +6,9 @@ import Link from 'next/link';
 import { Compass, ShieldCheck, Heart } from 'lucide-react';
 
 export const metadata: Metadata = {
-  title: 'OceanEA Official Store - Hệ thống Mua & Thuê Bot EA / Indicators MT4 & MT5',
+  title: 'ShopBotAZ - Hệ thống Bot EA, Indicator & Signal MT4/MT5 Chuẩn Quỹ',
   description:
-    'Cửa hàng chính thức cung cấp Expert Advisors (Bot EA) & Indicators độc quyền trên MetaTrader 4 & MetaTrader 5. Hỗ trợ mua trọn đời và thuê theo tháng, cấp License Key tự động.',
+    'ShopBotAZ cung cấp giải pháp giao dịch tự động toàn diện từ A-Z: Bot EA, Indicator Non-Repaint và Signal Copy Trade trên MetaTrader 4 & MetaTrader 5.',
 };
 
 export default function RootLayout({
@@ -31,12 +31,12 @@ export default function RootLayout({
                       <Compass className="w-5 h-5 text-sky-200" />
                     </div>
                     <span className="font-extrabold text-xl tracking-tight text-white">
-                      Ocean<span className="text-ocean-300">EA</span> Market
+                      ShopBot<span className="text-ocean-300">AZ</span>
                     </span>
                   </div>
                   <p className="text-sm text-slate-400 max-w-sm mb-4 leading-relaxed">
-                    Nền tảng thương mại điện tử chuyên biệt cho Bot EA & Indicator MT4/MT5.
-                    Hệ thống xác thực License Key tự động thông qua WebRequest MQL4/MQL5.
+                    Nền tảng cung cấp giải pháp giao dịch thuật toán toàn diện từ A–Z cho MT4/MT5:
+                    Bot EA tự động, Indicator Non-Repaint và Signal Copy Trade thực chiến.
                   </p>
                   <div className="flex items-center gap-2 text-xs text-slate-400">
                     <ShieldCheck className="w-4 h-4 text-emerald-400" />
@@ -49,7 +49,12 @@ export default function RootLayout({
                   <ul className="space-y-2 text-xs text-slate-400">
                     <li>
                       <Link href="/" className="hover:text-white transition-colors">
-                        Cửa hàng Bot & Indicator
+                        Cửa hàng Bot, Indicator & Signal
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href="/community" className="hover:text-white transition-colors">
+                        Cộng đồng Hỗ trợ (Bio)
                       </Link>
                     </li>
                     <li>
@@ -82,7 +87,7 @@ export default function RootLayout({
               </div>
 
               <div className="pt-8 border-t border-ocean-700/60 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-4">
-                <p>© 2026 OceanEA Market. Tất cả quyền được bảo lưu.</p>
+                <p>© 2026 ShopBotAZ. Tất cả quyền được bảo lưu.</p>
                 <p className="flex items-center gap-1">
                   Xây dựng với <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500" /> cho cộng đồng Trader
                 </p>

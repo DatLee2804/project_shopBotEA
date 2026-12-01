@@ -101,29 +101,29 @@ export default function CommunityBioPage() {
     <div className="min-h-[calc(100vh-4rem)] bg-gradient-to-b from-ocean-100/70 via-slate-50 to-canvas py-10 px-4">
       <div className="max-w-2xl mx-auto space-y-7">
         {/* Top bar: Back + Share Bio */}
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-ocean-700 bg-white/90 px-3.5 py-2 rounded-full border border-slate-200 shadow-sm transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-ocean-700 bg-white/90 px-3 py-2 rounded-full border border-slate-200 shadow-sm transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            Quay lại Cửa hàng
+            <span>Quay lại Cửa hàng</span>
           </Link>
 
           <button
             type="button"
             onClick={handleCopyBioLink}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-ocean-700 bg-white/90 px-3.5 py-2 rounded-full border border-slate-200 shadow-sm transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-ocean-700 bg-white/90 px-3 py-2 rounded-full border border-slate-200 shadow-sm transition-colors"
           >
             {copiedBioUrl ? (
               <>
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                Đã sao chép link Bio!
+                <span>Đã sao chép!</span>
               </>
             ) : (
               <>
                 <Share2 className="w-3.5 h-3.5" />
-                Chia sẻ trang Cộng đồng
+                <span>Chia sẻ trang Bio</span>
               </>
             )}
           </button>
@@ -140,7 +140,7 @@ export default function CommunityBioPage() {
 
             <div className="inline-flex items-center gap-1.5">
               <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-                Cộng đồng Hỗ trợ OceanEA
+                Cộng đồng Hỗ trợ ShopBotAZ
               </h1>
               <CheckCircle2 className="w-5 h-5 text-ocean-600 fill-ocean-100" />
             </div>
