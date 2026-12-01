@@ -72,6 +72,12 @@ enum OrderStatus {
   REFUNDED
 }
 
+enum InquiryStatus {
+  NEW
+  CONTACTED
+  CLOSED
+}
+
 model User {
   id           String      @id @default(uuid())
   email        String      @unique
@@ -107,6 +113,7 @@ model Bot {
   winRate      Float     @default(0)
   maxDrawdown  Float     @default(0)
   profitFactor Float     @default(0)
+  minDeposit   Float     @default(500)
   status       BotStatus @default(APPROVED)
 
   sellerId     String
@@ -266,4 +273,25 @@ model Review {
   @@unique([userId, botId])
   @@unique([userId, indicatorId])
   @@unique([userId, signalId])
+}
+
+/// Bảng lưu yêu cầu liên hệ thuê Bot EA, Indicator hoặc Signal từ khách hàng
+model ContactRequest {
+  id           String        @id @default(uuid())
+  fullName     String
+  phone        String
+  email        String?
+  telegram     String?
+  productType  ProductType   @default(BOT_EA)
+  productId    String?
+  productTitle String
+  rentalPlan   String        @default("Thuê 1 Tháng")
+  capitalRange String?
+  note         String?       @db.Text
+  status       InquiryStatus @default(NEW)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@index([productType, status])
+  @@index([createdAt])
 }

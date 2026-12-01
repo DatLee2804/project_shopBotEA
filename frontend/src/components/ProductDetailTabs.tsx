@@ -645,7 +645,7 @@ export function ProductDetailTabs({
                 <h2 className="text-xs font-black text-slate-400 uppercase tracking-wider mb-3">
                   Chỉ số Kiểm thử Xác thực (Verified Backtest & Live Metrics)
                 </h2>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
                   <div className="bg-profit-bg rounded-xl p-3.5 text-center border border-emerald-200">
                     <p className="text-[10px] font-bold text-slate-500 uppercase">Win Rate</p>
                     <p className="text-2xl font-black text-profit mt-0.5">{bot.winRate}%</p>
@@ -658,7 +658,13 @@ export function ProductDetailTabs({
                     <p className="text-[10px] font-bold text-slate-500 uppercase">Profit Factor</p>
                     <p className="text-2xl font-black text-ocean-900 mt-0.5">{bot.profitFactor}</p>
                   </div>
-                  <div className="bg-slate-50 rounded-xl p-3.5 text-center border border-slate-200">
+                  <div className="bg-violet-50/80 rounded-xl p-3.5 text-center border border-violet-200">
+                    <p className="text-[10px] font-bold text-violet-700 uppercase">Vốn tối thiểu</p>
+                    <p className="text-2xl font-black text-violet-900 mt-0.5">
+                      ${(bot.minDeposit ?? 500).toLocaleString('en-US')}
+                    </p>
+                  </div>
+                  <div className="bg-slate-50 rounded-xl p-3.5 text-center border border-slate-200 col-span-2 sm:col-span-1">
                     <p className="text-[10px] font-bold text-slate-500 uppercase">Nền tảng</p>
                     <p className="text-2xl font-black text-slate-800 mt-0.5">{bot.platform}</p>
                   </div>

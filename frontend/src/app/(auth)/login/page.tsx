@@ -46,12 +46,20 @@ export default function LoginPage() {
         status === 500 ||
         errorCode === 'DB_OFFLINE';
 
-      // Cho phép đăng nhập ngay tài khoản mẫu để test UI Dashboard kể cả khi PostgreSQL đang tắt
-      if (isDbOrNetworkOffline && password === 'Password@123') {
-        if (normalizedEmail === 'admin@oceanea.com') {
+      // Cho phép đăng nhập ngay tài khoản mẫu để test UI Dashboard kể cả khi Backend/DB đang offline
+      const isSimpleAdmin =
+        (normalizedEmail === 'admin' || normalizedEmail === 'amdin') &&
+        password === '123456';
+      const isStandardAdmin =
+        normalizedEmail === 'admin@oceanea.com' && password === 'Password@123';
+      const isDemoBuyer =
+        normalizedEmail === 'trader@oceanea.com' && password === 'Password@123';
+
+      if (isDbOrNetworkOffline) {
+        if (isSimpleAdmin || isStandardAdmin) {
           const demoAdmin = {
             id: 'demo-admin-oceanea',
-            email: 'admin@oceanea.com',
+            email: normalizedEmail,
             fullName: 'OceanEA Official Admin',
             role: 'ADMIN' as const,
             balance: 18490,
@@ -63,7 +71,7 @@ export default function LoginPage() {
           return;
         }
 
-        if (normalizedEmail === 'trader@oceanea.com') {
+        if (isDemoBuyer) {
           const demoBuyer = {
             id: 'demo-trader-oceanea',
             email: 'trader@oceanea.com',
@@ -105,9 +113,9 @@ export default function LoginPage() {
     }, 800);
   };
 
-  const fillTestAccount = (accEmail: string) => {
+  const fillTestAccount = (accEmail: string, accPass = 'Password@123') => {
     setEmail(accEmail);
-    setPassword('Password@123');
+    setPassword(accPass);
     setErrorMsg(null);
   };
 
@@ -164,15 +172,17 @@ export default function LoginPage() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">Email</label>
+            <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+              Email / Tài khoản
+            </label>
             <div className="relative">
               <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
               <input
-                type="email"
+                type="text"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="trader@oceanea.com"
+                placeholder="admin hoặc trader@oceanea.com"
                 className="w-full pl-9 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-ocean-600 focus:border-transparent transition-all"
               />
             </div>
@@ -214,7 +224,7 @@ export default function LoginPage() {
             </button>
             <button
               type="button"
-              onClick={() => fillTestAccount('admin@oceanea.com')}
+              onClick={() => fillTestAccount('admin', '123456')}
               className="px-3 py-2 bg-amber-50 hover:bg-amber-100 hover:text-amber-800 rounded-xl text-xs font-semibold text-amber-700 transition-colors text-center border border-amber-200"
             >
               👑 Quản trị Admin

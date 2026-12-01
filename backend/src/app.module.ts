@@ -9,6 +9,7 @@ import { SignalsModule } from './modules/signals/signals.module';
 import { StorageModule } from './modules/storage/storage.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { LicensesModule } from './modules/licenses/licenses.module';
+import { InquiriesModule } from './modules/inquiries/inquiries.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 
@@ -23,6 +24,7 @@ import { RolesGuard } from './common/guards/roles.guard';
     StorageModule,
     OrdersModule,
     LicensesModule,
+    InquiriesModule,
   ],
   providers: [
     {

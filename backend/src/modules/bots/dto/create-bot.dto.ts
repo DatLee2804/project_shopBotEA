@@ -115,4 +115,15 @@ export class CreateBotDto {
   @IsOptional()
   @Type(() => Number)
   profitFactor?: number;
+
+  @ApiPropertyOptional({
+    description: 'Số vốn nạp tối thiểu khuyến nghị để chạy Bot EA (USD)',
+    example: 500,
+    minimum: 0,
+  })
+  @IsNumber()
+  @Min(0)
+  @IsOptional()
+  @Type(() => Number)
+  minDeposit?: number;
 }

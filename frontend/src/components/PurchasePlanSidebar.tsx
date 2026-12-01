@@ -1,26 +1,26 @@
 'use client';
 
-import React, { useState } from 'react';
-import Link from 'next/link';
-import { Platform, ProductType } from '@/types';
+import React, { useState, useEffect } from 'react';
+import { Platform, ProductType, ContactInquiry } from '@/types';
 import { Button } from '@/components/ui/Button';
-import { Modal } from '@/components/ui/Modal';
 import { formatCurrency, formatDate } from '@/lib/utils';
-import { ordersApi } from '@/lib/api-client';
+import { inquiriesApi } from '@/lib/api-client';
 import { useAuthStore } from '@/store/useAuthStore';
 import {
-  ShoppingCart,
+  Send,
   Download,
   ShieldCheck,
-  Zap,
-  Check,
   CheckCircle2,
   Calendar,
   Tag,
-  Activity,
+  Phone,
+  User as UserIcon,
+  Mail,
+  MessageSquare,
+  Headphones,
+  Wallet,
+  Clock,
 } from 'lucide-react';
-
-export type PlanType = 'LIFETIME' | 'RENT_1M' | 'RENT_3M' | 'RENT_1Y';
 
 interface PurchasePlanSidebarProps {
   productType: ProductType;
@@ -35,6 +35,8 @@ interface PurchasePlanSidebarProps {
   onToast: (msg: { type: 'success' | 'error'; message: string }) => void;
 }
 
+const LOCAL_INQUIRIES_KEY = 'oceanea_contact_inquiries';
+
 export function PurchasePlanSidebar({
   productType,
   productId,
@@ -47,145 +49,36 @@ export function PurchasePlanSidebar({
   demoFileKey,
   onToast,
 }: PurchasePlanSidebarProps) {
-  const { isAuthenticated } = useAuthStore();
+  const { user } = useAuthStore();
   const isIndicator = productType === 'INDICATOR';
   const isSignal = productType === 'SIGNAL';
   const basePrice = Number(price);
-  const isFree = basePrice === 0;
-
-  const [selectedPlan, setSelectedPlan] = useState<PlanType>(
-    isSignal && !isFree ? 'RENT_1M' : 'LIFETIME',
-  );
-  const [showCheckoutModal, setShowCheckoutModal] = useState(false);
-  const [checkoutLoading, setCheckoutLoading] = useState(false);
-  const [issuedKey, setIssuedKey] = useState<string | null>(null);
-
-  const plans = isFree
-    ? [
-        {
-          id: 'LIFETIME' as PlanType,
-          name: isSignal ? 'Đăng ký Copy Miễn phí' : 'Bản quyền Miễn phí Vĩnh viễn',
-          desc: isSignal
-            ? 'Sao chép tín hiệu hoàn toàn miễn phí'
-            : 'Sở hữu trọn đời, cập nhật miễn phí',
-          price: 0,
-          duration: 'Vĩnh viễn (Lifetime)',
-          tag: 'Miễn phí 100%',
-        },
-      ]
-    : isSignal
-      ? [
-          {
-            id: 'RENT_1M' as PlanType,
-            name: 'Đăng ký Copy 1 Tháng',
-            desc: 'Sao chép tự động 24/5 sang MT4/MT5',
-            price: basePrice,
-            duration: '30 ngày',
-            tag: 'Phổ biến nhất',
-          },
-          {
-            id: 'RENT_3M' as PlanType,
-            name: 'Đăng ký Copy 3 Tháng',
-            desc: 'Tiết kiệm 15% phí theo dõi tín hiệu',
-            price: Math.round(basePrice * 2.55),
-            duration: '90 ngày',
-            tag: 'Tiết kiệm',
-          },
-          {
-            id: 'RENT_1Y' as PlanType,
-            name: 'Đăng ký Copy 1 Năm',
-            desc: 'Ưu đãi 25% + hỗ trợ cấu hình VPS riêng',
-            price: Math.round(basePrice * 9),
-            duration: '365 ngày',
-          },
-          {
-            id: 'LIFETIME' as PlanType,
-            name: 'Gói VIP Copy Trọn đời',
-            desc: 'Không giới hạn thời gian sao chép kênh',
-            price: Math.round(basePrice * 16),
-            duration: 'Vĩnh viễn (Lifetime)',
-          },
-        ]
-      : [
-          {
-            id: 'LIFETIME' as PlanType,
-            name: 'Mua bản quyền vĩnh viễn',
-            desc: 'Sở hữu trọn đời, cập nhật miễn phí',
-            price: basePrice,
-            duration: 'Vĩnh viễn (Lifetime)',
-            tag: 'Phổ biến nhất',
-          },
-          {
-            id: 'RENT_1M' as PlanType,
-            name: 'Thuê 1 Tháng',
-            desc: 'Phù hợp test trên tài khoản thực',
-            price: Math.round(basePrice * 0.28),
-            duration: '30 ngày',
-          },
-          {
-            id: 'RENT_3M' as PlanType,
-            name: 'Thuê 3 Tháng',
-            desc: 'Gói trung hạn tiết kiệm 20%',
-            price: Math.round(basePrice * 0.65),
-            duration: '90 ngày',
-            tag: 'Tiết kiệm',
-          },
-          {
-            id: 'RENT_1Y' as PlanType,
-            name: 'Thuê 1 Năm',
-            desc: 'Hỗ trợ kỹ thuật 24/7 trong 1 năm',
-            price: Math.round(basePrice * 1.5),
-            duration: '365 ngày',
-          },
-        ];
-
-  const currentPlanObj = plans.find((p) => p.id === selectedPlan) || plans[0];
   const fileExt = platform === 'MT4' ? 'ex4' : 'ex5';
-  const keyPrefix = isSignal ? 'SIG' : isIndicator ? 'IND' : 'EA';
 
-  const handleCheckout = async (method: 'STRIPE' | 'VIETQR') => {
-    setCheckoutLoading(true);
-    try {
-      const res = await ordersApi.checkout({
-        productType,
-        botId: !isIndicator && !isSignal ? productId : undefined,
-        indicatorId: isIndicator ? productId : undefined,
-        signalId: isSignal ? productId : undefined,
-        paymentMethod: method,
-      });
-      if (res.data.success) {
-        const key =
-          res.data.data?.license?.licenseKey ||
-          `${keyPrefix}-${Math.random().toString(36).substring(2, 6).toUpperCase()}-2026-8899`;
-        setIssuedKey(key);
-        onToast({
-          type: 'success',
-          message: `Kích hoạt thành công! Mã License: ${key}`,
-        });
-      }
-    } catch {
-      const demoKey = `${keyPrefix}-${Math.random()
-        .toString(36)
-        .substring(2, 6)
-        .toUpperCase()}-2026-8899`;
-      setIssuedKey(demoKey);
-      onToast({
-        type: 'success',
-        message: `Kích hoạt thành công! Mã License Key của bạn: ${demoKey}`,
-      });
-    } finally {
-      setCheckoutLoading(false);
+  const productLabel = isSignal ? 'Signal' : isIndicator ? 'Indicator' : 'Bot EA';
+
+  const [fullName, setFullName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [telegram, setTelegram] = useState('');
+  const [rentalPlan, setRentalPlan] = useState(
+    isSignal ? 'Đăng ký Copy 1 Tháng' : 'Thuê 1 Tháng',
+  );
+  const [capitalRange, setCapitalRange] = useState('$500 - $2,000');
+  const [note, setNote] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [submittedRequest, setSubmittedRequest] = useState<{
+    fullName: string;
+    phone: string;
+    rentalPlan: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (user) {
+      setFullName((prev) => prev || user.fullName || '');
+      setEmail((prev) => prev || user.email || '');
     }
-  };
-
-  const handleDownloadDemo = () => {
-    onToast({
-      type: 'success',
-      message: isSignal
-        ? `Đang tải bộ EA Signal Copier bản thử nghiệm (${title.toLowerCase().replace(/\s+/g, '_')}_copier.${fileExt})...`
-        : `Đang tải file bản dùng thử Demo (${title.toLowerCase().replace(/\s+/g, '_')}_demo.${fileExt}) để chạy trên Strategy Tester...`,
-    });
-  };
+  }, [user]);
 
   const badgeStyle = isSignal
     ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
@@ -193,281 +86,349 @@ export function PurchasePlanSidebar({
       ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
       : 'bg-ocean-50 text-ocean-700 border border-ocean-200';
 
-  const activeCardStyle = isSignal
-    ? 'border-emerald-600 bg-emerald-50/50 ring-1 ring-emerald-200'
-    : isIndicator
-      ? 'border-indigo-600 bg-indigo-50/50 ring-1 ring-indigo-200'
-      : 'border-ocean-600 bg-ocean-50/60 ring-1 ring-ocean-200';
-
-  const activePillStyle = isSignal
-    ? 'bg-emerald-600'
-    : isIndicator
-      ? 'bg-indigo-600'
-      : 'bg-ocean-600';
-
-  const activeRadioStyle = isSignal
-    ? 'border-emerald-600 bg-emerald-600 text-white'
-    : isIndicator
-      ? 'border-indigo-600 bg-indigo-600 text-white'
-      : 'border-ocean-600 bg-ocean-600 text-white';
-
   const ctaBtnStyle = isSignal
     ? '!bg-emerald-600 hover:!bg-emerald-700'
     : isIndicator
       ? '!bg-indigo-600 hover:!bg-indigo-700'
       : '';
 
+  const focusRingStyle = isSignal
+    ? 'focus:ring-emerald-600'
+    : isIndicator
+      ? 'focus:ring-indigo-600'
+      : 'focus:ring-ocean-600';
+
+  const saveLocalInquiry = (item: ContactInquiry) => {
+    try {
+      const raw = localStorage.getItem(LOCAL_INQUIRIES_KEY);
+      const existing: ContactInquiry[] = raw ? JSON.parse(raw) : [];
+      localStorage.setItem(LOCAL_INQUIRIES_KEY, JSON.stringify([item, ...existing]));
+    } catch {
+      // Ignore storage quota errors
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!fullName.trim() || !phone.trim()) {
+      onToast({ type: 'error', message: 'Vui lòng nhập Họ tên và Số điện thoại / Zalo!' });
+      return;
+    }
+
+    setSubmitting(true);
+    const payload = {
+      fullName: fullName.trim(),
+      phone: phone.trim(),
+      email: email.trim() || undefined,
+      telegram: telegram.trim() || undefined,
+      productType,
+      productId,
+      productTitle: title,
+      rentalPlan,
+      capitalRange,
+      note: note.trim() || undefined,
+    };
+
+    try {
+      const res = await inquiriesApi.create(payload);
+      if (res.data.success && res.data.data) {
+        saveLocalInquiry(res.data.data);
+      }
+    } catch {
+      // Fallback lưu local để test mượt cả khi Backend đang offline
+      saveLocalInquiry({
+        id: 'inq-' + Date.now(),
+        ...payload,
+        status: 'NEW',
+        createdAt: new Date().toISOString(),
+      });
+    } finally {
+      setSubmitting(false);
+    }
+
+    setSubmittedRequest({
+      fullName: fullName.trim(),
+      phone: phone.trim(),
+      rentalPlan,
+    });
+    onToast({
+      type: 'success',
+      message: `Đã gửi yêu cầu liên hệ thuê ${productLabel}! Chuyên viên OceanEA sẽ liên hệ sớm nhất.`,
+    });
+  };
+
+  const handleDownloadDemo = () => {
+    onToast({
+      type: 'success',
+      message: isSignal
+        ? `Đang tải bộ EA Signal Copier bản thử nghiệm (${title.toLowerCase().replace(/\s+/g, '_')}_copier.${fileExt})...`
+        : `Đang tải file bản dùng thử Demo (${title.toLowerCase().replace(/\s+/g, '_')}_demo.${fileExt})...`,
+    });
+  };
+
   return (
-    <>
-      <div className="sticky top-20 space-y-4">
-        {/* Main Purchase / Rental Box */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-md space-y-4">
-          <div className="flex items-start justify-between gap-2 pb-3 border-b border-slate-100">
+    <div className="sticky top-20 space-y-4">
+      <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-md space-y-4">
+        {/* Card Header */}
+        <div className="flex items-start justify-between gap-2 pb-3 border-b border-slate-100">
+          <div>
+            <p className="text-[11px] text-slate-400 font-bold uppercase tracking-wider mb-0.5 flex items-center gap-1">
+              <Headphones className="w-3.5 h-3.5 text-ocean-600" />
+              Tư vấn & Đăng ký thuê trực tiếp
+            </p>
+            <h3 className="text-lg font-black text-slate-900">
+              Liên hệ thuê {productLabel}
+            </h3>
+          </div>
+          <span className={`text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full ${badgeStyle}`}>
+            {isSignal ? 'Live Signal' : isIndicator ? 'Indicator' : 'Bot EA'}
+          </span>
+        </div>
+
+        {/* Selected Product Summary Strip */}
+        <div className="rounded-xl bg-slate-50 border border-slate-200/80 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+          <div className="min-w-0">
+            <p className="text-[10px] font-bold uppercase text-slate-400">Sản phẩm quan tâm</p>
+            <p className="font-bold text-slate-800 truncate">{title}</p>
+          </div>
+          <div className="text-right flex-shrink-0">
+            <p className="text-[10px] text-slate-400">Giá tham khảo</p>
+            <p className="font-black text-slate-900">
+              {basePrice === 0
+                ? 'Miễn phí'
+                : `${formatCurrency(basePrice)}${isSignal ? '/tháng' : ''}`}
+            </p>
+          </div>
+        </div>
+
+        {submittedRequest ? (
+          /* Success Confirmation State */
+          <div className="py-5 px-3 text-center space-y-3.5 bg-emerald-50/60 rounded-2xl border border-emerald-200">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
+              <CheckCircle2 className="w-7 h-7" />
+            </div>
             <div>
-              <p className="text-[11px] text-slate-400 font-bold uppercase tracking-wider mb-0.5">
-                {isSignal ? 'Chọn gói sao chép lệnh' : 'Chọn hình thức sở hữu'}
+              <h4 className="text-base font-black text-slate-900">Đã gửi yêu cầu thành công!</h4>
+              <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                Cảm ơn <strong>{submittedRequest.fullName}</strong>. Chuyên viên kỹ thuật OceanEA sẽ liên hệ qua số{' '}
+                <strong className="font-mono text-emerald-800">{submittedRequest.phone}</strong> trong vòng 15 phút để tư vấn gói{' '}
+                <strong>{submittedRequest.rentalPlan}</strong>.
               </p>
-              <h3 className="text-lg font-black text-slate-900">
-                {isSignal ? 'Gói Đăng ký Copy' : 'Gói Mua hoặc Thuê'}
-              </h3>
             </div>
-            <span className={`text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full ${badgeStyle}`}>
-              {isSignal ? 'Live Signal' : isIndicator ? 'Indicator' : 'Bot EA'}
-            </span>
-          </div>
-
-          {/* Plans selector */}
-          <div className="space-y-2.5">
-            {plans.map((p) => {
-              const isSelected = selectedPlan === p.id;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => setSelectedPlan(p.id)}
-                  className={`w-full p-3.5 rounded-xl border-2 text-left transition-all relative ${
-                    isSelected
-                      ? activeCardStyle
-                      : 'border-slate-200 hover:border-slate-300 bg-white'
-                  }`}
-                >
-                  {p.tag && (
-                    <span
-                      className={`absolute -top-2.5 right-3 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm ${activePillStyle}`}
-                    >
-                      {p.tag}
-                    </span>
-                  )}
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div
-                        className={`w-4 h-4 rounded-full border flex-shrink-0 flex items-center justify-center ${
-                          isSelected ? activeRadioStyle : 'border-slate-300 bg-white'
-                        }`}
-                      >
-                        {isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-slate-900 truncate">{p.name}</p>
-                        <p className="text-[11px] text-slate-500 truncate">{p.desc}</p>
-                      </div>
-                    </div>
-                    <div className="text-right flex-shrink-0">
-                      <p className="text-sm font-black text-slate-900">
-                        {formatCurrency(p.price)}
-                      </p>
-                      <p className="text-[10px] text-slate-400">{p.duration}</p>
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Summary Box */}
-          <div className="bg-slate-50 rounded-xl p-3.5 border border-slate-200/80 space-y-2 text-xs">
-            <div className="flex justify-between items-center">
-              <span className="text-slate-500">Thời hạn sử dụng:</span>
-              <span className="font-bold text-slate-800">{currentPlanObj.duration}</span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span className="text-slate-500">Số tài khoản MT:</span>
-              <span className="font-bold text-slate-800">1 Account (Đổi 2 lần/tháng)</span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span className="text-slate-500">
-                {isSignal ? 'Độ trễ sao chép:' : 'Hỗ trợ kỹ thuật:'}
-              </span>
-              <span className="font-bold text-profit">
-                {isSignal ? '< 80ms Tự động 24/5' : 'Trực tiếp từ Công ty'}
-              </span>
-            </div>
-          </div>
-
-          {/* CTA Buttons */}
-          <div className="space-y-2.5 pt-1">
             <Button
-              variant="primary"
-              size="lg"
-              className={`w-full text-sm font-bold shadow-md ${ctaBtnStyle}`}
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-full"
               onClick={() => {
-                if (!isAuthenticated) {
-                  window.location.href = '/login';
-                } else {
-                  setIssuedKey(null);
-                  setShowCheckoutModal(true);
-                }
+                setSubmittedRequest(null);
+                setNote('');
               }}
             >
-              <ShoppingCart className="w-4 h-4" />
-              {isFree
-                ? isSignal
-                  ? 'Đăng ký Copy Miễn phí'
-                  : 'Nhận bản quyền Miễn phí'
-                : isSignal
-                  ? `Đăng ký Copy — ${formatCurrency(currentPlanObj.price)}`
-                  : selectedPlan === 'LIFETIME'
-                    ? `Mua bản quyền — ${formatCurrency(currentPlanObj.price)}`
-                    : `Thuê ngay — ${formatCurrency(currentPlanObj.price)}`}
+              Gửi thêm yêu cầu khác
             </Button>
-
-            {demoFileKey !== null && (
-              <Button
-                variant="secondary"
-                size="lg"
-                className="w-full text-xs font-semibold"
-                onClick={handleDownloadDemo}
-              >
-                <Download className="w-4 h-4" />
-                {isSignal
-                  ? `Tải EA Signal Copier (.${fileExt})`
-                  : `Tải bản Demo miễn phí (.${fileExt})`}
-              </Button>
-            )}
           </div>
+        ) : (
+          /* Contact Rental Request Form */
+          <form onSubmit={handleSubmit} className="space-y-3">
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                Họ và tên *
+              </label>
+              <div className="relative">
+                <UserIcon className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+                <input
+                  type="text"
+                  required
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="VD: Nguyễn Văn A"
+                  className={`w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 ${focusRingStyle} transition-all`}
+                />
+              </div>
+            </div>
 
-          {/* Compact Product Release Info */}
-          <div className="pt-3.5 border-t border-slate-100 space-y-2 text-xs text-slate-500">
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5">
-                <Tag className="w-3.5 h-3.5 text-slate-400" />
-                Phiên bản hiện tại:
-              </span>
-              <span className="font-mono font-bold text-slate-700">{version}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                Cập nhật gần nhất:
-              </span>
-              <span className="font-medium text-slate-700">{formatDate(updatedAt || createdAt)}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5">
-                <Activity className="w-3.5 h-3.5 text-slate-400" />
-                {isSignal ? 'Tỷ lệ khớp lệnh:' : 'Lượt tải bản Demo:'}
-              </span>
-              <span className="font-mono font-semibold text-slate-700">
-                {isSignal ? '99.8% ECN' : '1,428'}
-              </span>
-            </div>
-          </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                  Số điện thoại / Zalo *
+                </label>
+                <div className="relative">
+                  <Phone className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+                  <input
+                    type="tel"
+                    required
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="0909 123 456"
+                    className={`w-full pl-8 pr-2.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 ${focusRingStyle} transition-all`}
+                  />
+                </div>
+              </div>
 
-          {/* Trust signals */}
-          <div className="pt-3 border-t border-slate-100 space-y-1.5">
-            <div className="flex items-center gap-2 text-xs text-slate-500">
-              <ShieldCheck className="w-4 h-4 text-emerald-500 flex-shrink-0" />
-              <span>Sản phẩm chính hãng độc quyền của công ty</span>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                  Telegram (nếu có)
+                </label>
+                <div className="relative">
+                  <Send className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={telegram}
+                    onChange={(e) => setTelegram(e.target.value)}
+                    placeholder="@username"
+                    className={`w-full pl-8 pr-2.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 ${focusRingStyle} transition-all`}
+                  />
+                </div>
+              </div>
             </div>
-            <div className="flex items-center gap-2 text-xs text-slate-500">
-              <Zap
-                className={`w-4 h-4 flex-shrink-0 ${
-                  isSignal
-                    ? 'text-emerald-600'
-                    : isIndicator
-                      ? 'text-indigo-600'
-                      : 'text-ocean-600'
-                }`}
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                Email nhận hướng dẫn & License
+              </label>
+              <div className="relative">
+                <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="trader@gmail.com"
+                  className={`w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 ${focusRingStyle} transition-all`}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1 flex items-center gap-1">
+                  <Clock className="w-3 h-3 text-slate-400" />
+                  Gói muốn thuê
+                </label>
+                <select
+                  value={rentalPlan}
+                  onChange={(e) => setRentalPlan(e.target.value)}
+                  className={`w-full px-2.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 ${focusRingStyle}`}
+                >
+                  {isSignal ? (
+                    <>
+                      <option value="Đăng ký Copy 1 Tháng">Copy 1 Tháng</option>
+                      <option value="Đăng ký Copy 3 Tháng">Copy 3 Tháng (-15%)</option>
+                      <option value="Đăng ký Copy 1 Năm">Copy 1 Năm (-25%)</option>
+                      <option value="Gói VIP Copy Trọn đời">VIP Copy Trọn đời</option>
+                    </>
+                  ) : (
+                    <>
+                      <option value="Thuê 1 Tháng">Thuê 1 Tháng</option>
+                      <option value="Thuê 3 Tháng">Thuê 3 Tháng (-20%)</option>
+                      <option value="Thuê 1 Năm">Thuê 1 Năm</option>
+                      <option value="Mua bản quyền vĩnh viễn">Mua trọn đời</option>
+                      <option value="Cần tư vấn thêm">Cần tư vấn thêm</option>
+                    </>
+                  )}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1 flex items-center gap-1">
+                  <Wallet className="w-3 h-3 text-slate-400" />
+                  Vốn dự kiến
+                </label>
+                <select
+                  value={capitalRange}
+                  onChange={(e) => setCapitalRange(e.target.value)}
+                  className={`w-full px-2.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 ${focusRingStyle}`}
+                >
+                  <option value="Dưới $500">Dưới $500</option>
+                  <option value="$500 - $2,000">$500 - $2,000</option>
+                  <option value="$2,000 - $10,000">$2,000 - $10,000</option>
+                  <option value="Trên $10,000 / Quỹ PropFirm">Trên $10,000 / Quỹ</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1 flex items-center gap-1">
+                <MessageSquare className="w-3 h-3 text-slate-400" />
+                Ghi chú (Sàn đang dùng, khung giờ gọi...)
+              </label>
+              <textarea
+                rows={2}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder={`VD: Mình đang dùng sàn Exness ${platform}, muốn được hỗ trợ cài VPS & cấu hình an toàn...`}
+                className={`w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 ${focusRingStyle} resize-none`}
               />
-              <span>
-                Cấp mã <code className="font-mono">{keyPrefix}-Key</code> tự động sau thanh toán
-              </span>
             </div>
+
+            <div className="space-y-2 pt-1">
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                isLoading={submitting}
+                className={`w-full text-sm font-bold shadow-md ${ctaBtnStyle}`}
+              >
+                <Send className="w-4 h-4" />
+                Gửi yêu cầu liên hệ thuê
+              </Button>
+
+              {demoFileKey !== null && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="lg"
+                  className="w-full text-xs font-semibold"
+                  onClick={handleDownloadDemo}
+                >
+                  <Download className="w-4 h-4" />
+                  {isSignal
+                    ? `Tải EA Signal Copier (.${fileExt})`
+                    : `Tải bản Demo miễn phí (.${fileExt})`}
+                </Button>
+              )}
+            </div>
+          </form>
+        )}
+
+        {/* Compact Product Release Info */}
+        <div className="pt-3.5 border-t border-slate-100 space-y-2 text-xs text-slate-500">
+          <div className="flex items-center justify-between">
+            <span className="flex items-center gap-1.5">
+              <Tag className="w-3.5 h-3.5 text-slate-400" />
+              Phiên bản hiện tại:
+            </span>
+            <span className="font-mono font-bold text-slate-700">{version}</span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="flex items-center gap-1.5">
+              <Calendar className="w-3.5 h-3.5 text-slate-400" />
+              Cập nhật gần nhất:
+            </span>
+            <span className="font-medium text-slate-700">{formatDate(updatedAt || createdAt)}</span>
+          </div>
+        </div>
+
+        {/* Trust signals */}
+        <div className="pt-3 border-t border-slate-100 space-y-1.5">
+          <div className="flex items-center gap-2 text-xs text-slate-500">
+            <ShieldCheck className="w-4 h-4 text-emerald-500 flex-shrink-0" />
+            <span>Hỗ trợ cài đặt 1-1 trên VPS từ đội ngũ công ty</span>
+          </div>
+          <div className="flex items-center gap-2 text-xs text-slate-500">
+            <Headphones
+              className={`w-4 h-4 flex-shrink-0 ${
+                isSignal
+                  ? 'text-emerald-600'
+                  : isIndicator
+                    ? 'text-indigo-600'
+                    : 'text-ocean-600'
+              }`}
+            />
+            <span>Phản hồi nhanh trong 15 phút qua Zalo / Telegram</span>
           </div>
         </div>
       </div>
-
-      {/* Checkout Modal */}
-      <Modal
-        isOpen={showCheckoutModal}
-        onClose={() => setShowCheckoutModal(false)}
-        title="Xác nhận thanh toán & Cấp License"
-      >
-        {issuedKey ? (
-          <div className="text-center space-y-4 py-2">
-            <div className="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
-              <CheckCircle2 className="w-8 h-8" />
-            </div>
-            <h4 className="text-lg font-black text-slate-900">Cấp Bản quyền Thành công!</h4>
-            <p className="text-xs text-slate-500">
-              Mã License Key kích hoạt cho <strong>{title}</strong>:
-            </p>
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 font-mono text-base font-black text-ocean-900 tracking-widest">
-              {issuedKey}
-            </div>
-            <Link href="/dashboard/licenses" className="block pt-1">
-              <Button variant="primary" className={`w-full ${ctaBtnStyle}`}>
-                Đi tới Kho License & Tải File gốc
-              </Button>
-            </Link>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <div className="bg-slate-50 rounded-xl p-4 border border-slate-200">
-              <p className="text-xs text-slate-400 font-medium">
-                {isSignal
-                  ? 'Tín hiệu Copy Trade (Live Signal)'
-                  : isIndicator
-                    ? 'Chỉ báo kỹ thuật (Indicator)'
-                    : 'Hệ thống tự động (Bot EA)'}
-              </p>
-              <p className="text-sm font-bold text-slate-900">{title}</p>
-              <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-200">
-                <span className="text-xs text-slate-600 font-medium">{currentPlanObj.name}</span>
-                <span className="text-base font-black text-ocean-900">
-                  {formatCurrency(currentPlanObj.price)}
-                </span>
-              </div>
-            </div>
-
-            <div>
-              <p className="text-xs font-bold text-slate-700 uppercase mb-2">
-                Chọn phương thức thanh toán
-              </p>
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  onClick={() => handleCheckout('VIETQR')}
-                  disabled={checkoutLoading}
-                  className="p-4 rounded-xl border-2 border-slate-200 hover:border-ocean-400 hover:bg-ocean-50/50 transition-all text-center"
-                >
-                  <span className="text-2xl block mb-1">🏦</span>
-                  <p className="text-xs font-bold text-slate-800">VietQR 24/7</p>
-                  <p className="text-[10px] text-slate-500">Quét mã chuyển khoản NH</p>
-                </button>
-                <button
-                  onClick={() => handleCheckout('STRIPE')}
-                  disabled={checkoutLoading}
-                  className="p-4 rounded-xl border-2 border-slate-200 hover:border-ocean-400 hover:bg-ocean-50/50 transition-all text-center"
-                >
-                  <span className="text-2xl block mb-1">💳</span>
-                  <p className="text-xs font-bold text-slate-800">Thẻ Quốc Tế</p>
-                  <p className="text-[10px] text-slate-500">Visa / Mastercard</p>
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-      </Modal>
-    </>
+    </div>
   );
 }

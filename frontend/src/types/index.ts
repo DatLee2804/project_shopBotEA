@@ -18,6 +18,24 @@ export type BotStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 export type IndicatorStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 export type SignalStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 export type OrderStatus = 'PENDING' | 'COMPLETED' | 'FAILED' | 'REFUNDED';
+export type InquiryStatus = 'NEW' | 'CONTACTED' | 'CLOSED';
+
+export interface ContactInquiry {
+  id: string;
+  fullName: string;
+  phone: string;
+  email?: string | null;
+  telegram?: string | null;
+  productType: ProductType;
+  productId?: string | null;
+  productTitle: string;
+  rentalPlan: string;
+  capitalRange?: string | null;
+  note?: string | null;
+  status: InquiryStatus;
+  createdAt: string;
+  updatedAt?: string;
+}
 
 export interface User {
   id: string;
@@ -44,6 +62,7 @@ export interface Bot {
   winRate: number;
   maxDrawdown: number;
   profitFactor: number;
+  minDeposit?: number;
   status: BotStatus;
   sellerId: string;
   seller?: {

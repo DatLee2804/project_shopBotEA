@@ -1,19 +1,23 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   Bot,
   Indicator,
-  IndicatorCategory,
   Signal,
-  SignalCategory,
-  SignalRisk,
-  ProductType,
+  User,
+  ContactInquiry,
+  InquiryStatus,
 } from '@/types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Toast } from '@/components/ui/Toast';
+import {
+  ProductFormBuilder,
+  ProductFormSubmitPayload,
+} from '@/components/admin/ProductFormBuilder';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import {
   fallbackBots,
@@ -23,1517 +27,1542 @@ import {
   SIGNAL_CATEGORY_LABELS,
   SIGNAL_RISK_LABELS,
 } from '@/lib/fallback-data';
-import { botsApi, indicatorsApi, signalsApi } from '@/lib/api-client';
 import {
-  ShieldCheck,
-  Plus,
-  KeyRound,
-  DollarSign,
-  Users,
-  Upload,
-  CheckCircle2,
-  XCircle,
-  RefreshCw,
-  BarChart3,
-  Eye,
+  botsApi,
+  indicatorsApi,
+  signalsApi,
+  inquiriesApi,
+  usersApi,
+} from '@/lib/api-client';
+import { useAuthStore } from '@/store/useAuthStore';
+import {
+  LayoutDashboard,
   Bot as BotIcon,
   Activity,
   Radio,
-  BellRing,
+  MessageSquare,
+  Users,
+  UserCog,
+  Plus,
+  Search,
+  Eye,
   Pencil,
   Trash2,
-  ExternalLink,
+  Phone,
   Server,
+  BellRing,
+  ExternalLink,
+  ShieldCheck,
+  Compass,
+  LogOut,
+  CheckCircle2,
+  Clock,
+  Mail,
+  Send,
+  Wallet,
+  Save,
 } from 'lucide-react';
 
-interface AdminLicenseItem {
-  id: string;
-  licenseKey: string;
-  productType: ProductType;
-  customerName: string;
-  customerEmail: string;
-  productTitle: string;
-  planType: 'LIFETIME' | 'RENTAL';
-  mtAccountNo: string | null;
-  resetCount: number;
-  isActive: boolean;
-  expiresAt: string | null;
-  createdAt: string;
-}
+type AdminSection =
+  | 'OVERVIEW'
+  | 'BOTS'
+  | 'INDICATORS'
+  | 'SIGNALS'
+  | 'INQUIRIES'
+  | 'CUSTOMERS'
+  | 'ADMIN_PROFILE';
 
-const initialLicenses: AdminLicenseItem[] = [
+const demoInquiries: ContactInquiry[] = [
   {
-    id: 'lic1',
-    licenseKey: 'EA-DEMO-2026-8888',
+    id: 'inq-demo-1',
+    fullName: 'Lê Minh Tuấn',
+    phone: '0909 888 234',
+    email: 'tuan.fx@gmail.com',
+    telegram: '@minhtuan_fx',
     productType: 'BOT_EA',
-    customerName: 'John Trader',
-    customerEmail: 'trader@oceanea.com',
-    productTitle: 'OceanGold Scalper Pro XAUUSD',
-    planType: 'LIFETIME',
-    mtAccountNo: '21008899',
-    resetCount: 0,
-    isActive: true,
-    expiresAt: null,
-    createdAt: '2026-10-15T00:00:00Z',
-  },
-  {
-    id: 'lic2',
-    licenseKey: 'IND-DEMO-2026-9999',
-    productType: 'INDICATOR',
-    customerName: 'John Trader',
-    customerEmail: 'trader@oceanea.com',
-    productTitle: 'OceanSMC OrderBlock & FVG Matrix',
-    planType: 'LIFETIME',
-    mtAccountNo: '21008899',
-    resetCount: 0,
-    isActive: true,
-    expiresAt: null,
-    createdAt: '2026-11-02T00:00:00Z',
-  },
-  {
-    id: 'lic3',
-    licenseKey: 'EA-RENT-2026-7712',
-    productType: 'BOT_EA',
-    customerName: 'Nguyễn Văn Minh',
-    customerEmail: 'minh.trader@gmail.com',
     productTitle: 'Marine PropFirm Challenge Passer',
-    planType: 'RENTAL',
-    mtAccountNo: '88392102',
-    resetCount: 1,
-    isActive: true,
-    expiresAt: '2026-12-15T23:59:59Z',
-    createdAt: '2026-11-10T00:00:00Z',
+    rentalPlan: 'Thuê 3 Tháng',
+    capitalRange: 'Trên $10,000 / Quỹ PropFirm',
+    note: 'Mình đang thi quỹ FTMO 100k, cần hỗ trợ cài lên VPS Singapore.',
+    status: 'NEW',
+    createdAt: '2026-12-01T08:15:00Z',
   },
   {
-    id: 'lic4',
-    licenseKey: 'IND-RENT-2026-5520',
-    productType: 'INDICATOR',
-    customerName: 'Trần Hoàng Long',
-    customerEmail: 'long.invest@yahoo.com',
-    productTitle: 'TidalFlow Institutional Volume Profile',
-    planType: 'RENTAL',
-    mtAccountNo: null,
-    resetCount: 0,
-    isActive: true,
-    expiresAt: '2027-02-10T23:59:59Z',
-    createdAt: '2026-11-11T00:00:00Z',
-  },
-  {
-    id: 'lic5',
-    licenseKey: 'SIG-DEMO-2026-7777',
+    id: 'inq-demo-2',
+    fullName: 'Trần Thu Hà',
+    phone: '0987 456 123',
+    email: 'ha.trader@gmail.com',
+    telegram: '@thuha_gold',
     productType: 'SIGNAL',
-    customerName: 'John Trader',
-    customerEmail: 'trader@oceanea.com',
     productTitle: 'OceanAlpha Gold Institutional Live',
-    planType: 'RENTAL',
-    mtAccountNo: '21008899',
-    resetCount: 0,
-    isActive: true,
-    expiresAt: '2027-12-31T23:59:59Z',
-    createdAt: '2026-11-12T00:00:00Z',
+    rentalPlan: 'Đăng ký Copy 1 Tháng',
+    capitalRange: '$500 - $2,000',
+    note: 'Tư vấn giúp mình tỷ lệ copy an toàn cho tài khoản $1,000 sàn Exness.',
+    status: 'CONTACTED',
+    createdAt: '2026-11-30T14:30:00Z',
+  },
+  {
+    id: 'inq-demo-3',
+    fullName: 'Phạm Quốc Khánh',
+    phone: '0912 345 678',
+    email: 'khanh.smc@gmail.com',
+    telegram: '@khanh_smc',
+    productType: 'INDICATOR',
+    productTitle: 'OceanSMC OrderBlock & FVG Matrix',
+    rentalPlan: 'Mua bản quyền vĩnh viễn',
+    capitalRange: '$2,000 - $10,000',
+    note: 'Cần hướng dẫn cài cảnh báo bắn thẳng về nhóm Telegram cá nhân.',
+    status: 'CLOSED',
+    createdAt: '2026-11-28T09:10:00Z',
   },
 ];
 
-type AdminTab = 'BOTS' | 'INDICATORS' | 'SIGNALS' | 'LICENSES' | 'ORDERS';
+const demoCustomers: User[] = [
+  {
+    id: 'cust-1',
+    email: 'trader@oceanea.com',
+    fullName: 'John Trader',
+    role: 'BUYER',
+    balance: 500,
+    createdAt: '2026-10-15T00:00:00Z',
+    updatedAt: '2026-11-12T00:00:00Z',
+  },
+  {
+    id: 'cust-2',
+    email: 'minh.trader@gmail.com',
+    fullName: 'Nguyễn Văn Minh',
+    role: 'BUYER',
+    balance: 249,
+    createdAt: '2026-11-01T00:00:00Z',
+    updatedAt: '2026-11-10T00:00:00Z',
+  },
+  {
+    id: 'cust-3',
+    email: 'long.invest@yahoo.com',
+    fullName: 'Trần Hoàng Long',
+    role: 'BUYER',
+    balance: 180,
+    createdAt: '2026-11-08T00:00:00Z',
+    updatedAt: '2026-11-15T00:00:00Z',
+  },
+  {
+    id: 'admin-1',
+    email: 'admin@oceanea.com',
+    fullName: 'OceanEA Official Team',
+    role: 'ADMIN',
+    balance: 18490,
+    createdAt: '2026-09-01T00:00:00Z',
+    updatedAt: '2026-12-01T00:00:00Z',
+  },
+];
 
 export default function AdminDashboardPage() {
-  const [activeTab, setActiveTab] = useState<AdminTab>('BOTS');
+  const router = useRouter();
+  const { user, updateUser, logout } = useAuthStore();
+
+  const [activeSection, setActiveSection] = useState<AdminSection>('OVERVIEW');
+  const [toastMsg, setToastMsg] = useState<{ type: 'success' | 'error'; message: string } | null>(
+    null,
+  );
+
+  // Core Data States
   const [bots, setBots] = useState<Bot[]>(fallbackBots);
   const [indicators, setIndicators] = useState<Indicator[]>(fallbackIndicators);
   const [signals, setSignals] = useState<Signal[]>(fallbackSignals);
-  const [licenses, setLicenses] = useState<AdminLicenseItem[]>(initialLicenses);
+  const [inquiries, setInquiries] = useState<ContactInquiry[]>(demoInquiries);
+  const [usersList, setUsersList] = useState<User[]>(demoCustomers);
 
-  const [createMode, setCreateMode] = useState<ProductType | null>(null);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [toastMsg, setToastMsg] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  // Form Builder States (inline right inside Bot Trading / Indicator / Signal sections)
+  const [showBotForm, setShowBotForm] = useState(false);
+  const [editingBot, setEditingBot] = useState<Bot | null>(null);
+
+  const [showIndicatorForm, setShowIndicatorForm] = useState(false);
+  const [editingIndicator, setEditingIndicator] = useState<Indicator | null>(null);
+
+  const [showSignalForm, setShowSignalForm] = useState(false);
+  const [editingSignal, setEditingSignal] = useState<Signal | null>(null);
+
+  // Search & Filter States
+  const [searchTerm, setSearchTerm] = useState('');
+  const [inquiryFilter, setInquiryFilter] = useState<'ALL' | InquiryStatus>('ALL');
+
+  // Admin Profile Settings State
+  const [adminFullName, setAdminFullName] = useState(user?.fullName || 'OceanEA Official Team');
+  const [adminHotline, setAdminHotline] = useState('0909 888 999');
+  const [adminTelegram, setAdminTelegram] = useState('@OceanEA_Support');
+  const [adminCompanyNote, setAdminCompanyNote] = useState(
+    'Phòng Kỹ thuật & Tư vấn sản phẩm chính hãng OceanEA Official Store',
+  );
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  useEffect(() => {
+    if (user?.fullName) {
+      setAdminFullName(user.fullName);
+    }
+  }, [user]);
 
   useEffect(() => {
     botsApi
       .getBots({ limit: 50 })
       .then((res) => {
-        if (res.data.success && res.data.data?.length) {
-          setBots(res.data.data);
-        }
+        if (res.data.success && res.data.data?.length) setBots(res.data.data);
       })
       .catch(() => {});
 
     indicatorsApi
       .getIndicators({ limit: 50 })
       .then((res) => {
-        if (res.data.success && res.data.data?.length) {
-          setIndicators(res.data.data);
-        }
+        if (res.data.success && res.data.data?.length) setIndicators(res.data.data);
       })
       .catch(() => {});
 
     signalsApi
       .getSignals({ limit: 50 })
       .then((res) => {
+        if (res.data.success && res.data.data?.length) setSignals(res.data.data);
+      })
+      .catch(() => {});
+
+    inquiriesApi
+      .getAll()
+      .then((res) => {
         if (res.data.success && res.data.data?.length) {
-          setSignals(res.data.data);
+          setInquiries(res.data.data);
         }
+      })
+      .catch(() => {
+        try {
+          const raw = localStorage.getItem('oceanea_contact_inquiries');
+          if (raw) {
+            const localItems: ContactInquiry[] = JSON.parse(raw);
+            if (localItems.length > 0) setInquiries([...localItems, ...demoInquiries]);
+          }
+        } catch {
+          // Ignore
+        }
+      });
+
+    usersApi
+      .getAll()
+      .then((res) => {
+        if (res.data.success && res.data.data?.length) setUsersList(res.data.data);
       })
       .catch(() => {});
   }, []);
 
-  // Common Form Fields
-  const [title, setTitle] = useState('');
-  const [shortDesc, setShortDesc] = useState('');
-  const [description, setDescription] = useState('');
-  const [price, setPrice] = useState('');
-  const [platform, setPlatform] = useState<'MT4' | 'MT5' | 'BOTH'>('MT5');
-  const [mainFileName, setMainFileName] = useState('');
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  // Unified Create / Update Handler for ProductFormBuilder
+  const handleProductFormSubmit = async ({
+    productType,
+    editingId,
+    data,
+  }: ProductFormSubmitPayload) => {
+    const slug = String(data.title || 'san-pham')
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9\s-]/g, '')
+      .replace(/\s+/g, '-');
 
-  // Bot EA Specific Fields
-  const [winRate, setWinRate] = useState('');
-  const [maxDrawdown, setMaxDrawdown] = useState('');
-  const [profitFactor, setProfitFactor] = useState('');
-
-  // Indicator Specific Fields
-  const [category, setCategory] = useState<IndicatorCategory>('SMC_ICT');
-  const [accuracyRate, setAccuracyRate] = useState('');
-  const [isNonRepaint, setIsNonRepaint] = useState(true);
-  const [hasAlert, setHasAlert] = useState(true);
-  const [timeframes, setTimeframes] = useState('M5, M15, H1, H4');
-
-  // Signal Specific Fields
-  const [signalCategory, setSignalCategory] = useState<SignalCategory>('GOLD_SCALPING');
-  const [signalRisk, setSignalRisk] = useState<SignalRisk>('LOW');
-  const [growthPercent, setGrowthPercent] = useState('');
-  const [monthlyAvg, setMonthlyAvg] = useState('');
-  const [subscribers, setSubscribers] = useState('');
-  const [weeksActive, setWeeksActive] = useState('');
-  const [brokerServer, setBrokerServer] = useState('Exness-MT5Real');
-  const [minDeposit, setMinDeposit] = useState('300');
-
-  const resetForm = () => {
-    setTitle('');
-    setShortDesc('');
-    setDescription('');
-    setPrice('');
-    setPlatform('MT5');
-    setMainFileName('');
-    setWinRate('');
-    setMaxDrawdown('');
-    setProfitFactor('');
-    setCategory('SMC_ICT');
-    setAccuracyRate('');
-    setIsNonRepaint(true);
-    setHasAlert(true);
-    setTimeframes('M5, M15, H1, H4');
-    setSignalCategory('GOLD_SCALPING');
-    setSignalRisk('LOW');
-    setGrowthPercent('');
-    setMonthlyAvg('');
-    setSubscribers('');
-    setWeeksActive('');
-    setBrokerServer('Exness-MT5Real');
-    setMinDeposit('300');
-    setEditingId(null);
-  };
-
-  const openEditBot = (bot: Bot) => {
-    setEditingId(bot.id);
-    setTitle(bot.title);
-    setShortDesc(bot.shortDesc);
-    setDescription(bot.description || '');
-    setPrice(String(bot.price));
-    setPlatform(bot.platform);
-    setWinRate(String(bot.winRate ?? 75));
-    setMaxDrawdown(String(bot.maxDrawdown ?? 10));
-    setProfitFactor(String(bot.profitFactor ?? 2));
-    setCreateMode('BOT_EA');
-  };
-
-  const openEditIndicator = (ind: Indicator) => {
-    setEditingId(ind.id);
-    setTitle(ind.title);
-    setShortDesc(ind.shortDesc);
-    setDescription(ind.description || '');
-    setPrice(String(ind.price));
-    setPlatform(ind.platform);
-    setCategory(ind.category);
-    setAccuracyRate(String(ind.accuracyRate ?? 85));
-    setIsNonRepaint(ind.isNonRepaint ?? true);
-    setHasAlert(ind.hasAlert ?? true);
-    setTimeframes(ind.timeframes || 'M5, M15, H1, H4');
-    setCreateMode('INDICATOR');
-  };
-
-  const handleDeleteBot = async (bot: Bot) => {
-    if (!window.confirm(`Bạn chắc chắn muốn xóa Bot EA "${bot.title}"?`)) return;
-    try {
-      await botsApi.deleteBot(bot.id);
-    } catch {
-      // Fallback local state if DB offline
-    }
-    setBots((prev) => prev.filter((item) => item.id !== bot.id));
-    setToastMsg({ type: 'success', message: `Đã xóa Bot EA "${bot.title}" thành công!` });
-  };
-
-  const handleDeleteIndicator = async (ind: Indicator) => {
-    if (!window.confirm(`Bạn chắc chắn muốn xóa Indicator "${ind.title}"?`)) return;
-    try {
-      await indicatorsApi.deleteIndicator(ind.id);
-    } catch {
-      // Fallback local state if DB offline
-    }
-    setIndicators((prev) => prev.filter((item) => item.id !== ind.id));
-    setToastMsg({ type: 'success', message: `Đã xóa Indicator "${ind.title}" thành công!` });
-  };
-
-  const openEditSignal = (sig: Signal) => {
-    setEditingId(sig.id);
-    setTitle(sig.title);
-    setShortDesc(sig.shortDesc);
-    setDescription(sig.description || '');
-    setPrice(String(sig.price));
-    setPlatform(sig.platform);
-    setSignalCategory(sig.category);
-    setSignalRisk(sig.riskLevel);
-    setGrowthPercent(String(sig.growthPercent ?? 150));
-    setMonthlyAvg(String(sig.monthlyAvg ?? 12));
-    setMaxDrawdown(String(sig.maxDrawdown ?? 8));
-    setWinRate(String(sig.winRate ?? 78));
-    setProfitFactor(String(sig.profitFactor ?? 2.2));
-    setSubscribers(String(sig.subscribers ?? 50));
-    setWeeksActive(String(sig.weeksActive ?? 12));
-    setBrokerServer(sig.brokerServer || 'Exness-MT5Real');
-    setMinDeposit(String(sig.minDeposit ?? 300));
-    setCreateMode('SIGNAL');
-  };
-
-  const handleDeleteSignal = async (sig: Signal) => {
-    if (!window.confirm(`Bạn chắc chắn muốn xóa kênh Signal "${sig.title}"?`)) return;
-    try {
-      await signalsApi.deleteSignal(sig.id);
-    } catch {
-      // Fallback local state if DB offline
-    }
-    setSignals((prev) => prev.filter((item) => item.id !== sig.id));
-    setToastMsg({ type: 'success', message: `Đã xóa kênh Signal "${sig.title}" thành công!` });
-  };
-
-  const handleToggleLicenseActive = (licenseId: string) => {
-    setLicenses((prev) =>
-      prev.map((l) => (l.id === licenseId ? { ...l, isActive: !l.isActive } : l)),
-    );
-    setToastMsg({ type: 'success', message: 'Cập nhật trạng thái License thành công!' });
-  };
-
-  const handleResetMtAccount = (licenseId: string) => {
-    setLicenses((prev) =>
-      prev.map((l) => (l.id === licenseId ? { ...l, mtAccountNo: null } : l)),
-    );
-    setToastMsg({
-      type: 'success',
-      message: 'Đã gỡ số tài khoản MT4/MT5 cho khách hàng.',
-    });
-  };
-
-  const handleExtendRental = (licenseId: string, days: number) => {
-    setLicenses((prev) =>
-      prev.map((l) => {
-        if (l.id === licenseId) {
-          const currentExp = l.expiresAt ? new Date(l.expiresAt) : new Date();
-          currentExp.setDate(currentExp.getDate() + days);
-          return { ...l, expiresAt: currentExp.toISOString() };
-        }
-        return l;
-      }),
-    );
-    setToastMsg({ type: 'success', message: `Đã gia hạn thêm ${days} ngày cho License!` });
-  };
-
-  const handleCreateProduct = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title || !shortDesc || price === '') {
-      setToastMsg({ type: 'error', message: 'Vui lòng điền đủ tên, mô tả ngắn và giá!' });
-      return;
-    }
-
-    const slug = title.toLowerCase().trim().replace(/\s+/g, '-');
-
-    if (createMode === 'BOT_EA') {
-      const payload = {
-        title,
-        shortDesc,
-        description: description || shortDesc,
-        price: parseFloat(price),
-        platform,
-        version: '1.0.0',
-        fileKey: `bots/${slug}/${mainFileName || 'main.ex5'}`,
-        winRate: winRate ? parseFloat(winRate) : 75,
-        maxDrawdown: maxDrawdown ? parseFloat(maxDrawdown) : 10,
-        profitFactor: profitFactor ? parseFloat(profitFactor) : 2.0,
-      };
-
+    if (productType === 'BOT_EA') {
       if (editingId) {
         try {
-          await botsApi.updateBot(editingId, payload);
+          await botsApi.updateBot(editingId, data);
         } catch {
-          // Fallback local state when DB offline
+          // Fallback local state when offline
         }
         setBots((prev) =>
           prev.map((b) =>
-            b.id === editingId
-              ? { ...b, ...payload, updatedAt: new Date().toISOString() }
-              : b,
+            b.id === editingId ? { ...b, ...data, updatedAt: new Date().toISOString() } : b,
           ),
         );
-        setActiveTab('BOTS');
-        setToastMsg({ type: 'success', message: 'Đã cập nhật Bot EA thành công!' });
+        setToastMsg({ type: 'success', message: `Đã cập nhật Bot Trading "${data.title}"!` });
       } else {
-        let createdBot: Bot | null = null;
+        let created: Bot | null = null;
         try {
-          const res = await botsApi.createBot(payload);
-          if (res.data.success && res.data.data) {
-            createdBot = res.data.data;
-          }
+          const res = await botsApi.createBot(data);
+          if (res.data.success && res.data.data) created = res.data.data;
         } catch {
-          // Fallback local state when DB offline
+          // Fallback local state when offline
         }
-
-        const newBot: Bot = createdBot || {
+        const newBot: Bot = created || {
           id: 'bot-' + Date.now(),
           slug,
-          ...payload,
-          demoFileKey: null,
-          thumbnailUrl:
-            'https://images.unsplash.com/photo-1642543492481-44e81e3914a7?auto=format&fit=crop&w=600&q=80',
+          ...(data as any),
           status: 'APPROVED',
           sellerId: 'company',
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         };
-        setBots([newBot, ...bots]);
-        setActiveTab('BOTS');
-        setToastMsg({ type: 'success', message: 'Đã xuất bản Bot EA mới vào bảng Bot thành công!' });
+        setBots((prev) => [newBot, ...prev]);
+        setToastMsg({ type: 'success', message: `Đã đăng Bot Trading "${data.title}" thành công!` });
       }
-    } else if (createMode === 'INDICATOR') {
-      const payload = {
-        title,
-        shortDesc,
-        description: description || shortDesc,
-        price: parseFloat(price),
-        platform,
-        version: '1.0.0',
-        fileKey: `indicators/${slug}/${mainFileName || 'main.ex5'}`,
-        category,
-        accuracyRate: accuracyRate ? parseFloat(accuracyRate) : 85,
-        isNonRepaint,
-        hasAlert,
-        timeframes: timeframes || 'M5, M15, H1, H4',
-      };
-
+      setShowBotForm(false);
+      setEditingBot(null);
+    } else if (productType === 'INDICATOR') {
       if (editingId) {
         try {
-          await indicatorsApi.updateIndicator(editingId, payload);
+          await indicatorsApi.updateIndicator(editingId, data);
         } catch {
-          // Fallback local state when DB offline
+          // Fallback
         }
         setIndicators((prev) =>
-          prev.map((ind) =>
-            ind.id === editingId
-              ? { ...ind, ...payload, updatedAt: new Date().toISOString() }
-              : ind,
+          prev.map((i) =>
+            i.id === editingId ? { ...i, ...data, updatedAt: new Date().toISOString() } : i,
           ),
         );
-        setActiveTab('INDICATORS');
-        setToastMsg({ type: 'success', message: 'Đã cập nhật Indicator thành công!' });
+        setToastMsg({ type: 'success', message: `Đã cập nhật Indicator "${data.title}"!` });
       } else {
-        let createdInd: Indicator | null = null;
+        let created: Indicator | null = null;
         try {
-          const res = await indicatorsApi.createIndicator(payload);
-          if (res.data.success && res.data.data) {
-            createdInd = res.data.data;
-          }
+          const res = await indicatorsApi.createIndicator(data);
+          if (res.data.success && res.data.data) created = res.data.data;
         } catch {
-          // Fallback local state when DB offline
+          // Fallback
         }
-
-        const newInd: Indicator = createdInd || {
+        const newInd: Indicator = created || {
           id: 'ind-' + Date.now(),
           slug,
-          ...payload,
-          demoFileKey: null,
-          thumbnailUrl:
-            'https://images.unsplash.com/photo-1642790106117-e829e14a795f?auto=format&fit=crop&w=600&q=80',
+          ...(data as any),
           status: 'APPROVED',
           sellerId: 'company',
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         };
-        setIndicators([newInd, ...indicators]);
-        setActiveTab('INDICATORS');
-        setToastMsg({
-          type: 'success',
-          message: 'Đã xuất bản Chỉ báo mới vào bảng Indicator thành công!',
-        });
+        setIndicators((prev) => [newInd, ...prev]);
+        setToastMsg({ type: 'success', message: `Đã đăng Indicator "${data.title}" thành công!` });
       }
-    } else if (createMode === 'SIGNAL') {
-      const payload = {
-        title,
-        shortDesc,
-        description: description || shortDesc,
-        price: parseFloat(price),
-        platform,
-        version: 'Live-v1.0',
-        fileKey: `signals/${slug}/${mainFileName || 'oceanea_copier.ex5'}`,
-        category: signalCategory,
-        riskLevel: signalRisk,
-        growthPercent: growthPercent ? parseFloat(growthPercent) : 125.0,
-        monthlyAvg: monthlyAvg ? parseFloat(monthlyAvg) : 10.5,
-        maxDrawdown: maxDrawdown ? parseFloat(maxDrawdown) : 8.5,
-        winRate: winRate ? parseFloat(winRate) : 78.0,
-        profitFactor: profitFactor ? parseFloat(profitFactor) : 2.25,
-        subscribers: subscribers ? parseInt(subscribers, 10) : 25,
-        weeksActive: weeksActive ? parseInt(weeksActive, 10) : 12,
-        brokerServer: brokerServer || 'Exness-MT5Real',
-        minDeposit: minDeposit ? parseFloat(minDeposit) : 300,
-      };
-
+      setShowIndicatorForm(false);
+      setEditingIndicator(null);
+    } else if (productType === 'SIGNAL') {
       if (editingId) {
         try {
-          await signalsApi.updateSignal(editingId, payload);
+          await signalsApi.updateSignal(editingId, data);
         } catch {
-          // Fallback local state when DB offline
+          // Fallback
         }
         setSignals((prev) =>
           prev.map((s) =>
-            s.id === editingId
-              ? { ...s, ...payload, updatedAt: new Date().toISOString() }
-              : s,
+            s.id === editingId ? { ...s, ...data, updatedAt: new Date().toISOString() } : s,
           ),
         );
-        setActiveTab('SIGNALS');
-        setToastMsg({ type: 'success', message: 'Đã cập nhật kênh Signal thành công!' });
+        setToastMsg({ type: 'success', message: `Đã cập nhật Signal "${data.title}"!` });
       } else {
-        let createdSig: Signal | null = null;
+        let created: Signal | null = null;
         try {
-          const res = await signalsApi.createSignal(payload);
-          if (res.data.success && res.data.data) {
-            createdSig = res.data.data;
-          }
+          const res = await signalsApi.createSignal(data);
+          if (res.data.success && res.data.data) created = res.data.data;
         } catch {
-          // Fallback local state when DB offline
+          // Fallback
         }
-
-        const newSig: Signal = createdSig || {
+        const newSig: Signal = created || {
           id: 'sig-' + Date.now(),
           slug,
-          ...payload,
-          demoFileKey: null,
-          thumbnailUrl:
-            'https://images.unsplash.com/photo-1640340434855-6084b1f4901c?auto=format&fit=crop&w=600&q=80',
+          ...(data as any),
           status: 'APPROVED',
           sellerId: 'company',
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         };
-        setSignals([newSig, ...signals]);
-        setActiveTab('SIGNALS');
-        setToastMsg({
-          type: 'success',
-          message: 'Đã xuất bản Kênh Tín hiệu mới vào bảng Signal thành công!',
-        });
+        setSignals((prev) => [newSig, ...prev]);
+        setToastMsg({ type: 'success', message: `Đã đăng kênh Signal "${data.title}" thành công!` });
       }
+      setShowSignalForm(false);
+      setEditingSignal(null);
     }
-
-    setCreateMode(null);
-    resetForm();
   };
 
+  // Delete Handlers
+  const handleDeleteBot = async (bot: Bot) => {
+    if (!window.confirm(`Xóa Bot Trading "${bot.title}"?`)) return;
+    try {
+      await botsApi.deleteBot(bot.id);
+    } catch {}
+    setBots((prev) => prev.filter((b) => b.id !== bot.id));
+    setToastMsg({ type: 'success', message: `Đã xóa Bot "${bot.title}"!` });
+  };
+
+  const handleDeleteIndicator = async (ind: Indicator) => {
+    if (!window.confirm(`Xóa Indicator "${ind.title}"?`)) return;
+    try {
+      await indicatorsApi.deleteIndicator(ind.id);
+    } catch {}
+    setIndicators((prev) => prev.filter((i) => i.id !== ind.id));
+    setToastMsg({ type: 'success', message: `Đã xóa Indicator "${ind.title}"!` });
+  };
+
+  const handleDeleteSignal = async (sig: Signal) => {
+    if (!window.confirm(`Xóa kênh Signal "${sig.title}"?`)) return;
+    try {
+      await signalsApi.deleteSignal(sig.id);
+    } catch {}
+    setSignals((prev) => prev.filter((s) => s.id !== sig.id));
+    setToastMsg({ type: 'success', message: `Đã xóa Signal "${sig.title}"!` });
+  };
+
+  const handleUpdateInquiryStatus = async (id: string, status: InquiryStatus) => {
+    try {
+      await inquiriesApi.updateStatus(id, status);
+    } catch {}
+    setInquiries((prev) => prev.map((item) => (item.id === id ? { ...item, status } : item)));
+    setToastMsg({ type: 'success', message: 'Đã cập nhật trạng thái liên hệ!' });
+  };
+
+  const handleDeleteInquiry = async (id: string) => {
+    if (!window.confirm('Xóa yêu cầu liên hệ này?')) return;
+    try {
+      await inquiriesApi.delete(id);
+    } catch {}
+    setInquiries((prev) => prev.filter((item) => item.id !== id));
+    setToastMsg({ type: 'success', message: 'Đã xóa yêu cầu liên hệ!' });
+  };
+
+  const handleDeleteCustomer = async (customer: User) => {
+    if (customer.role === 'ADMIN') {
+      setToastMsg({ type: 'error', message: 'Không thể xóa tài khoản Quản trị viên Admin!' });
+      return;
+    }
+    if (!window.confirm(`Xóa tài khoản khách hàng "${customer.fullName}" (${customer.email})?`)) {
+      return;
+    }
+    try {
+      await usersApi.delete(customer.id);
+    } catch {}
+    setUsersList((prev) => prev.filter((u) => u.id !== customer.id));
+    setToastMsg({ type: 'success', message: `Đã xóa tài khoản ${customer.email}!` });
+  };
+
+  const handleSaveAdminProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingProfile(true);
+    try {
+      const res = await usersApi.updateProfile({ fullName: adminFullName.trim() });
+      if (res.data.success && res.data.data && user) {
+        updateUser({ fullName: res.data.data.fullName });
+      }
+    } catch {
+      if (user) {
+        updateUser({ fullName: adminFullName.trim() });
+      }
+    } finally {
+      setSavingProfile(false);
+    }
+    setToastMsg({ type: 'success', message: 'Đã lưu cập nhật thông tin Admin thành công!' });
+  };
+
+  const newInquiriesCount = inquiries.filter((i) => i.status === 'NEW').length;
+  const customersOnly = usersList.filter((u) => u.role !== 'ADMIN');
+
+  const navItems: Array<{
+    key: AdminSection;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    badge?: number;
+    color: string;
+  }> = [
+    { key: 'OVERVIEW', label: 'Overview', icon: LayoutDashboard, color: 'text-ocean-600' },
+    { key: 'BOTS', label: 'Bot Trading', icon: BotIcon, badge: bots.length, color: 'text-ocean-600' },
+    {
+      key: 'INDICATORS',
+      label: 'Indicator',
+      icon: Activity,
+      badge: indicators.length,
+      color: 'text-indigo-600',
+    },
+    {
+      key: 'SIGNALS',
+      label: 'Signal',
+      icon: Radio,
+      badge: signals.length,
+      color: 'text-emerald-600',
+    },
+    {
+      key: 'INQUIRIES',
+      label: 'Khách hàng liên hệ',
+      icon: MessageSquare,
+      badge: newInquiriesCount > 0 ? newInquiriesCount : inquiries.length,
+      color: 'text-amber-600',
+    },
+    {
+      key: 'CUSTOMERS',
+      label: 'Thông tin khách hàng',
+      icon: Users,
+      badge: customersOnly.length,
+      color: 'text-sky-600',
+    },
+    { key: 'ADMIN_PROFILE', label: 'Thông tin Admin', icon: UserCog, color: 'text-slate-700' },
+  ];
+
+  const q = searchTerm.trim().toLowerCase();
+  const filteredBots = bots.filter(
+    (b) => !q || b.title.toLowerCase().includes(q) || b.shortDesc.toLowerCase().includes(q),
+  );
+  const filteredIndicators = indicators.filter(
+    (i) => !q || i.title.toLowerCase().includes(q) || i.shortDesc.toLowerCase().includes(q),
+  );
+  const filteredSignals = signals.filter(
+    (s) => !q || s.title.toLowerCase().includes(q) || s.shortDesc.toLowerCase().includes(q),
+  );
+  const filteredCustomers = customersOnly.filter(
+    (c) => !q || c.fullName.toLowerCase().includes(q) || c.email.toLowerCase().includes(q),
+  );
+  const filteredInquiries = inquiries.filter(
+    (inq) => inquiryFilter === 'ALL' || inq.status === inquiryFilter,
+  );
+
   return (
-    <div className="space-y-6">
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
       {toastMsg && (
         <div className="fixed top-20 right-4 z-50 max-w-sm">
           <Toast type={toastMsg.type} message={toastMsg.message} onClose={() => setToastMsg(null)} />
         </div>
       )}
 
-      {/* Header */}
-      <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center text-white shadow-md">
-              <ShieldCheck className="w-6 h-6 text-amber-100" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-xl font-black text-slate-900">Quản trị Hệ thống OceanEA</h1>
-                <span className="text-xs bg-amber-100 text-amber-800 font-bold px-2.5 py-0.5 rounded-full border border-amber-200">
-                  Admin Công ty
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Phân tách quản lý 3 bảng dữ liệu độc lập: <strong>Bot EA</strong>,{' '}
-                <strong>Indicator</strong> & <strong>Signal</strong>
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <a
-              href="http://localhost:4000/api/docs"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-800 border border-slate-200 hover:bg-slate-200 transition-colors"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              Swagger API Docs
-            </a>
-
-            <Button
-              variant="primary"
-              onClick={() => {
-                resetForm();
-                setCreateMode('BOT_EA');
-              }}
-            >
-              <Plus className="w-4 h-4" />
-              Đăng Bot EA mới
-            </Button>
-
-            <Button
-              variant="primary"
-              className="!bg-indigo-600 hover:!bg-indigo-700"
-              onClick={() => {
-                resetForm();
-                setCreateMode('INDICATOR');
-              }}
-            >
-              <Plus className="w-4 h-4" />
-              Đăng Indicator mới
-            </Button>
-
-            <Button
-              variant="primary"
-              className="!bg-emerald-600 hover:!bg-emerald-700"
-              onClick={() => {
-                resetForm();
-                setCreateMode('SIGNAL');
-              }}
-            >
-              <Plus className="w-4 h-4" />
-              Đăng Signal mới
-            </Button>
-          </div>
-        </div>
-      </div>
-
-      {/* Overview Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <div className="flex items-center gap-2 text-xs text-slate-400 mb-2">
-            <BotIcon className="w-4 h-4 text-ocean-600" />
-            <span className="font-bold uppercase">Sản phẩm Bot EA</span>
-          </div>
-          <p className="text-3xl font-black text-ocean-900">{bots.length}</p>
-          <p className="text-[11px] text-slate-500 mt-1">Bảng DB: <code className="font-mono">Bot</code></p>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <div className="flex items-center gap-2 text-xs text-slate-400 mb-2">
-            <Activity className="w-4 h-4 text-indigo-600" />
-            <span className="font-bold uppercase">Sản phẩm Indicator</span>
-          </div>
-          <p className="text-3xl font-black text-indigo-700">{indicators.length}</p>
-          <p className="text-[11px] text-slate-500 mt-1">Bảng DB: <code className="font-mono">Indicator</code></p>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <div className="flex items-center gap-2 text-xs text-slate-400 mb-2">
-            <Radio className="w-4 h-4 text-emerald-600" />
-            <span className="font-bold uppercase">Kênh Signal Live</span>
-          </div>
-          <p className="text-3xl font-black text-emerald-700">{signals.length}</p>
-          <p className="text-[11px] text-slate-500 mt-1">Bảng DB: <code className="font-mono">Signal</code></p>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <div className="flex items-center gap-2 text-xs text-slate-400 mb-2">
-            <KeyRound className="w-4 h-4 text-emerald-600" />
-            <span className="font-bold uppercase">License Đang mở</span>
-          </div>
-          <p className="text-3xl font-black text-profit">
-            {licenses.filter((l) => l.isActive).length}
-          </p>
-          <p className="text-[11px] text-slate-500 mt-1">EA- • IND- • SIG-</p>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm col-span-2 lg:col-span-1">
-          <div className="flex items-center gap-2 text-xs text-slate-400 mb-2">
-            <DollarSign className="w-4 h-4 text-amber-600" />
-            <span className="font-bold uppercase">Tổng Doanh thu</span>
-          </div>
-          <p className="text-3xl font-black text-slate-900">{formatCurrency(18490)}</p>
-          <p className="text-[11px] text-profit font-semibold mt-1">100% doanh thu công ty</p>
-        </div>
-      </div>
-
-      {/* Tabs Navigation */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">
-        <button
-          onClick={() => setActiveTab('BOTS')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all ${
-            activeTab === 'BOTS'
-              ? 'bg-ocean-600 text-white shadow-sm'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          <BotIcon className="w-4 h-4" />
-          Quản lý Bot EA ({bots.length})
-        </button>
-
-        <button
-          onClick={() => setActiveTab('INDICATORS')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all ${
-            activeTab === 'INDICATORS'
-              ? 'bg-indigo-600 text-white shadow-sm'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          <Activity className="w-4 h-4" />
-          Quản lý Indicator ({indicators.length})
-        </button>
-
-        <button
-          onClick={() => setActiveTab('SIGNALS')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all ${
-            activeTab === 'SIGNALS'
-              ? 'bg-emerald-600 text-white shadow-sm'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          <Radio className="w-4 h-4" />
-          Quản lý Signal ({signals.length})
-        </button>
-
-        <button
-          onClick={() => setActiveTab('LICENSES')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all ${
-            activeTab === 'LICENSES'
-              ? 'bg-teal-700 text-white shadow-sm'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          <KeyRound className="w-4 h-4" />
-          License Khách hàng ({licenses.length})
-        </button>
-
-        <button
-          onClick={() => setActiveTab('ORDERS')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all ${
-            activeTab === 'ORDERS'
-              ? 'bg-slate-900 text-white shadow-sm'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          <BarChart3 className="w-4 h-4" />
-          Đơn hàng & Doanh thu
-        </button>
-      </div>
-
-      {/* TAB 1: BOT EA MANAGEMENT */}
-      {activeTab === 'BOTS' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <BotIcon className="w-4 h-4 text-ocean-600" />
-              <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider">
-                Danh sách Bot EA (Hệ thống Giao dịch Tự động)
-              </h2>
-            </div>
-            <span className="text-xs text-slate-400">Prisma Model: Bot</span>
-          </div>
-
-          <div className="divide-y divide-slate-100">
-            {bots.map((b) => (
-              <div
-                key={b.id}
-                className="p-5 flex items-center justify-between flex-wrap gap-4 hover:bg-slate-50/50 transition-colors"
-              >
-                <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <div className="w-12 h-12 rounded-xl bg-ocean-50 border border-ocean-100 flex items-center justify-center text-ocean-600 flex-shrink-0">
-                    <BotIcon className="w-6 h-6" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-sm font-bold text-slate-900 truncate">{b.title}</h3>
-                      <Badge platform={b.platform} />
-                      <span className="text-xs font-mono text-slate-400">v{b.version}</span>
-                    </div>
-                    <p className="text-xs text-slate-500 line-clamp-1 mt-0.5">{b.shortDesc}</p>
-                    <div className="flex items-center gap-3 text-xs text-slate-400 mt-1">
-                      <span>
-                        Giá bán: <strong className="text-ocean-900">{formatCurrency(b.price)}</strong>
-                      </span>
-                      <span>•</span>
-                      <span>
-                        Thuê/tháng:{' '}
-                        <strong className="text-slate-700">
-                          {Number(b.price) === 0
-                            ? 'Miễn phí'
-                            : formatCurrency(Math.round(Number(b.price) * 0.28))}
-                        </strong>
-                      </span>
-                    </div>
-                  </div>
+      <div className="flex flex-col lg:flex-row gap-6 items-start">
+        {/* ================================================================ */}
+        {/* LEFT DEDICATED 7-SECTION ADMIN SIDEBAR                           */}
+        {/* ================================================================ */}
+        <aside className="w-full lg:w-72 flex-shrink-0 lg:sticky lg:top-20">
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+            {/* Admin Identity Header */}
+            <div className="p-5 bg-gradient-to-br from-slate-900 via-ocean-900 to-slate-900 text-white">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300 font-black">
+                  <ShieldCheck className="w-6 h-6" />
                 </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-black truncate">{adminFullName}</p>
+                  <p className="text-[11px] text-sky-200 truncate">
+                    {user?.email || 'admin@oceanea.com'}
+                  </p>
+                  <span className="inline-block mt-1 text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500/25 text-amber-200 border border-amber-400/30">
+                    Admin Console
+                  </span>
+                </div>
+              </div>
+            </div>
 
-                <div className="flex items-center gap-2">
-                  <div className="text-right hidden sm:block mr-1">
-                    <p className="text-xs font-bold text-profit">{b.winRate}% Winrate</p>
-                    <p className="text-xs text-drawdown">{b.maxDrawdown}% Max DD</p>
-                  </div>
-                  <Link href={`/bots/${b.slug}`}>
-                    <Button variant="outline" size="sm">
-                      <Eye className="w-3.5 h-3.5" />
-                      Xem
-                    </Button>
-                  </Link>
-                  <Button variant="outline" size="sm" onClick={() => openEditBot(b)}>
-                    <Pencil className="w-3.5 h-3.5" />
-                    Sửa
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="!text-rose-600 !border-rose-200 hover:!bg-rose-50"
-                    onClick={() => handleDeleteBot(b)}
+            {/* 7 Navigation Items */}
+            <nav className="p-3 space-y-1">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeSection === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => {
+                      setActiveSection(item.key);
+                      setSearchTerm('');
+                    }}
+                    className={`w-full flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all ${
+                      isActive
+                        ? 'bg-slate-900 text-white shadow-sm'
+                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    }`}
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    Xóa
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* TAB 2: INDICATORS MANAGEMENT */}
-      {activeTab === 'INDICATORS' && (
-        <div className="bg-white rounded-2xl border border-indigo-200 shadow-sm overflow-hidden">
-          <div className="px-6 py-4 border-b border-indigo-100 bg-indigo-50/40 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Activity className="w-4 h-4 text-indigo-600" />
-              <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider">
-                Danh sách Indicator (Chỉ báo Kỹ thuật & Tín hiệu)
-              </h2>
-            </div>
-            <span className="text-xs text-indigo-600 font-semibold">Prisma Model: Indicator</span>
-          </div>
-
-          <div className="divide-y divide-slate-100">
-            {indicators.map((ind) => (
-              <div
-                key={ind.id}
-                className="p-5 flex items-center justify-between flex-wrap gap-4 hover:bg-indigo-50/20 transition-colors"
-              >
-                <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <div className="w-12 h-12 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 flex-shrink-0">
-                    <Activity className="w-6 h-6" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-sm font-bold text-slate-900 truncate">{ind.title}</h3>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">
-                        {INDICATOR_CATEGORY_LABELS[ind.category]}
-                      </span>
-                      <Badge platform={ind.platform} />
-                      <span className="text-xs font-mono text-slate-400">v{ind.version}</span>
-                    </div>
-                    <p className="text-xs text-slate-500 line-clamp-1 mt-0.5">{ind.shortDesc}</p>
-                    <div className="flex items-center gap-3 text-xs text-slate-400 mt-1 flex-wrap">
-                      <span>
-                        Giá bán: <strong className="text-indigo-900">{formatCurrency(ind.price)}</strong>
-                      </span>
-                      <span>•</span>
-                      <span>Khung: <strong className="text-slate-700">{ind.timeframes}</strong></span>
-                      {ind.isNonRepaint && (
-                        <>
-                          <span>•</span>
-                          <span className="text-emerald-700 font-semibold">100% Non-Repaint</span>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <div className="text-right hidden sm:block mr-1">
-                    <p className="text-xs font-bold text-profit">{ind.accuracyRate}% Chuẩn xác</p>
-                    <p className="text-xs text-amber-700 flex items-center justify-end gap-1">
-                      <BellRing className="w-3 h-3" />
-                      {ind.hasAlert ? 'Có Alert' : 'Không Alert'}
-                    </p>
-                  </div>
-                  <Link href={`/indicators/${ind.slug}`}>
-                    <Button variant="outline" size="sm">
-                      <Eye className="w-3.5 h-3.5" />
-                      Xem
-                    </Button>
-                  </Link>
-                  <Button variant="outline" size="sm" onClick={() => openEditIndicator(ind)}>
-                    <Pencil className="w-3.5 h-3.5" />
-                    Sửa
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="!text-rose-600 !border-rose-200 hover:!bg-rose-50"
-                    onClick={() => handleDeleteIndicator(ind)}
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    Xóa
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* TAB 2.5: SIGNALS MANAGEMENT */}
-      {activeTab === 'SIGNALS' && (
-        <div className="bg-white rounded-2xl border border-emerald-200 shadow-sm overflow-hidden">
-          <div className="px-6 py-4 border-b border-emerald-100 bg-emerald-50/40 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Radio className="w-4 h-4 text-emerald-600" />
-              <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider">
-                Danh sách Signal (Tín hiệu Sao chép Giao dịch Live)
-              </h2>
-            </div>
-            <span className="text-xs text-emerald-700 font-semibold">Prisma Model: Signal</span>
-          </div>
-
-          <div className="divide-y divide-slate-100">
-            {signals.map((sig) => (
-              <div
-                key={sig.id}
-                className="p-5 flex items-center justify-between flex-wrap gap-4 hover:bg-emerald-50/20 transition-colors"
-              >
-                <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 flex-shrink-0">
-                    <Radio className="w-6 h-6" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-sm font-bold text-slate-900 truncate">{sig.title}</h3>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                        {SIGNAL_CATEGORY_LABELS[sig.category]}
-                      </span>
-                      <Badge platform={sig.platform} />
-                      <span className="text-xs font-mono text-slate-400">{sig.weeksActive}w Live</span>
-                    </div>
-                    <p className="text-xs text-slate-500 line-clamp-1 mt-0.5">{sig.shortDesc}</p>
-                    <div className="flex items-center gap-3 text-xs text-slate-400 mt-1 flex-wrap">
-                      <span>
-                        Phí copy:{' '}
-                        <strong className="text-emerald-900">
-                          {Number(sig.price) === 0 ? 'Miễn phí' : `${formatCurrency(sig.price)}/tháng`}
-                        </strong>
-                      </span>
-                      <span>•</span>
-                      <span className="inline-flex items-center gap-1">
-                        <Server className="w-3 h-3" />
-                        <strong className="text-slate-700 font-mono">{sig.brokerServer}</strong>
-                      </span>
-                      <span>•</span>
-                      <span>
-                        <strong className="text-emerald-700">{sig.subscribers}</strong> người copy
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <div className="text-right hidden sm:block mr-1">
-                    <p className="text-xs font-bold text-profit">+{sig.growthPercent}% Growth</p>
-                    <p className="text-xs text-drawdown">
-                      {sig.maxDrawdown}% DD • {SIGNAL_RISK_LABELS[sig.riskLevel]}
-                    </p>
-                  </div>
-                  <Link href={`/signals/${sig.slug}`}>
-                    <Button variant="outline" size="sm">
-                      <Eye className="w-3.5 h-3.5" />
-                      Xem
-                    </Button>
-                  </Link>
-                  <Button variant="outline" size="sm" onClick={() => openEditSignal(sig)}>
-                    <Pencil className="w-3.5 h-3.5" />
-                    Sửa
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="!text-rose-600 !border-rose-200 hover:!bg-rose-50"
-                    onClick={() => handleDeleteSignal(sig)}
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    Xóa
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* TAB 3: LICENSES MANAGEMENT */}
-      {activeTab === 'LICENSES' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <KeyRound className="w-4 h-4 text-emerald-600" />
-              <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider">
-                Quản lý License Khách Hàng (Bot EA & Indicator)
-              </h2>
-            </div>
-            <span className="text-xs text-slate-400">Phân loại tự động theo ProductType</span>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase">
-                <tr>
-                  <th className="px-5 py-3">License Key</th>
-                  <th className="px-5 py-3">Loại SP</th>
-                  <th className="px-5 py-3">Khách hàng</th>
-                  <th className="px-5 py-3">Tên Sản phẩm</th>
-                  <th className="px-5 py-3">MT Account</th>
-                  <th className="px-5 py-3">Thời hạn</th>
-                  <th className="px-5 py-3">Trạng thái</th>
-                  <th className="px-5 py-3 text-right">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {licenses.map((lic) => (
-                  <tr key={lic.id} className="hover:bg-slate-50/50 transition-colors">
-                    <td className="px-5 py-4 font-mono font-bold text-slate-900">{lic.licenseKey}</td>
-                    <td className="px-5 py-4">
-                      {lic.productType === 'SIGNAL' ? (
-                        <span className="bg-emerald-100 text-emerald-800 font-extrabold px-2.5 py-0.5 rounded-full text-[10px]">
-                          SIGNAL
-                        </span>
-                      ) : lic.productType === 'INDICATOR' ? (
-                        <span className="bg-indigo-100 text-indigo-800 font-extrabold px-2.5 py-0.5 rounded-full text-[10px]">
-                          INDICATOR
-                        </span>
-                      ) : (
-                        <span className="bg-ocean-100 text-ocean-900 font-extrabold px-2.5 py-0.5 rounded-full text-[10px]">
-                          BOT EA
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-5 py-4">
-                      <p className="font-bold text-slate-800">{lic.customerName}</p>
-                      <p className="text-[11px] text-slate-400">{lic.customerEmail}</p>
-                    </td>
-                    <td className="px-5 py-4 font-medium text-slate-700 max-w-[180px] truncate">
-                      {lic.productTitle}
-                    </td>
-                    <td className="px-5 py-4 font-mono">
-                      {lic.mtAccountNo ? (
-                        <span className="bg-slate-100 px-2 py-0.5 rounded text-slate-800 font-bold">
-                          {lic.mtAccountNo}
-                        </span>
-                      ) : (
-                        <span className="text-slate-400 italic">Chưa gắn</span>
-                      )}
-                    </td>
-                    <td className="px-5 py-4 text-slate-600">
-                      {lic.expiresAt ? formatDate(lic.expiresAt) : '♾️ Vĩnh viễn'}
-                    </td>
-                    <td className="px-5 py-4">
-                      {lic.isActive ? (
-                        <span className="text-profit font-bold flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Hoạt động
-                        </span>
-                      ) : (
-                        <span className="text-rose-600 font-bold flex items-center gap-1">
-                          <XCircle className="w-3.5 h-3.5" /> Đã khóa
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-5 py-4 text-right space-x-1.5 whitespace-nowrap">
-                      {lic.mtAccountNo && (
-                        <button
-                          onClick={() => handleResetMtAccount(lic.id)}
-                          className="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-semibold transition-colors"
-                        >
-                          <RefreshCw className="w-3 h-3 inline mr-1" />
-                          Reset MT
-                        </button>
-                      )}
-                      {lic.planType === 'RENTAL' && (
-                        <button
-                          onClick={() => handleExtendRental(lic.id, 30)}
-                          className="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded-lg text-[11px] font-semibold transition-colors border border-amber-200"
-                        >
-                          +30 Ngày
-                        </button>
-                      )}
-                      <button
-                        onClick={() => handleToggleLicenseActive(lic.id)}
-                        className={`px-2 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
-                          lic.isActive
-                            ? 'bg-rose-50 text-rose-700 hover:bg-rose-100'
-                            : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                    <span className="flex items-center gap-2.5 truncate">
+                      <Icon className={`w-4 h-4 flex-shrink-0 ${isActive ? 'text-sky-300' : item.color}`} />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {item.badge !== undefined && (
+                      <span
+                        className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                          item.key === 'INQUIRIES' && newInquiriesCount > 0
+                            ? 'bg-rose-500 text-white'
+                            : isActive
+                              ? 'bg-white/20 text-white'
+                              : 'bg-slate-100 text-slate-600'
                         }`}
                       >
-                        {lic.isActive ? 'Khóa' : 'Mở khóa'}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
 
-      {/* TAB 4: ORDERS & DB ARCHITECTURE SUMMARY */}
-      {activeTab === 'ORDERS' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
-          <div className="flex items-center gap-2">
-            <Users className="w-5 h-5 text-amber-600" />
-            <h2 className="text-base font-bold text-slate-900">
-              Cấu trúc Doanh thu & Phân tách CSDL (Bot EA vs Indicator vs Signal)
-            </h2>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-600">
-            <div className="p-4 rounded-2xl bg-ocean-50/60 border border-ocean-200 space-y-1.5">
-              <p className="font-extrabold text-ocean-900 text-sm">1. Dòng sản phẩm Bot EA (Bảng `Bot`)</p>
-              <p>• Lưu thông số kiểm thử tự động: <code>winRate</code>, <code>maxDrawdown</code>, <code>profitFactor</code>.</p>
-              <p>• Cấp mã kích hoạt định dạng <code>EA-XXXX-XXXX-XXXX</code> qua trường <code>botId</code>.</p>
-            </div>
-            <div className="p-4 rounded-2xl bg-indigo-50/60 border border-indigo-200 space-y-1.5">
-              <p className="font-extrabold text-indigo-900 text-sm">2. Dòng sản phẩm Indicator (Bảng `Indicator`)</p>
-              <p>• Lưu thông số tín hiệu: <code>category</code>, <code>accuracyRate</code>, <code>isNonRepaint</code>, <code>hasAlert</code>, <code>timeframes</code>.</p>
-              <p>• Cấp mã kích hoạt định dạng <code>IND-XXXX-XXXX-XXXX</code> qua trường <code>indicatorId</code>.</p>
-            </div>
-            <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200 space-y-1.5">
-              <p className="font-extrabold text-emerald-900 text-sm">3. Dòng sản phẩm Signal (Bảng `Signal`)</p>
-              <p>• Lưu thông số Live Copy: <code>growthPercent</code>, <code>monthlyAvg</code>, <code>subscribers</code>, <code>riskLevel</code>, <code>brokerServer</code>.</p>
-              <p>• Cấp mã kích hoạt định dạng <code>SIG-XXXX-XXXX-XXXX</code> qua trường <code>signalId</code>.</p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL: CREATE BOT EA OR INDICATOR */}
-      {createMode && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm"
-            onClick={() => setCreateMode(null)}
-          />
-          <div className="relative z-10 w-full max-w-2xl bg-white rounded-3xl p-6 shadow-2xl max-h-[90vh] overflow-y-auto border border-slate-200">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-4">
-              <div>
-                <span
-                  className={`text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full ${
-                    createMode === 'SIGNAL'
-                      ? 'bg-emerald-100 text-emerald-800'
-                      : createMode === 'INDICATOR'
-                        ? 'bg-indigo-100 text-indigo-800'
-                        : 'bg-ocean-100 text-ocean-800'
-                  }`}
+              <div className="pt-3 mt-3 border-t border-slate-100 space-y-1">
+                <Link
+                  href="/"
+                  className="flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:bg-slate-50 hover:text-ocean-700 transition-colors"
                 >
-                  {createMode === 'SIGNAL'
-                    ? 'Bảng DB: Signal'
-                    : createMode === 'INDICATOR'
-                      ? 'Bảng DB: Indicator'
-                      : 'Bảng DB: Bot'}
-                </span>
-                <h3 className="text-lg font-black text-slate-900 mt-1">
-                  {editingId
-                    ? createMode === 'SIGNAL'
-                      ? 'Chỉnh sửa Kênh Tín hiệu (Signal)'
-                      : createMode === 'INDICATOR'
-                        ? 'Chỉnh sửa Chỉ báo Kỹ thuật (Indicator)'
-                        : 'Chỉnh sửa Hệ thống Giao dịch (Bot EA)'
-                    : createMode === 'SIGNAL'
-                      ? 'Xuất bản Kênh Tín hiệu (Signal) Mới'
-                      : createMode === 'INDICATOR'
-                        ? 'Xuất bản Chỉ báo Kỹ thuật (Indicator) Mới'
-                        : 'Xuất bản Hệ thống Giao dịch (Bot EA) Mới'}
-                </h3>
-              </div>
-              <button
-                onClick={() => setCreateMode(null)}
-                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100"
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateProduct} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                  {createMode === 'SIGNAL'
-                    ? 'Tên Kênh Signal *'
-                    : createMode === 'INDICATOR'
-                      ? 'Tên Chỉ báo Indicator *'
-                      : 'Tên Bot EA *'}
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder={
-                    createMode === 'SIGNAL'
-                      ? 'VD: OceanAlpha Gold Institutional Live'
-                      : createMode === 'INDICATOR'
-                        ? 'VD: OceanSMC Liquidity Sweep Indicator'
-                        : 'VD: OceanTitan Smart Scalper XAUUSD'
-                  }
-                  className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-ocean-600"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                  Mô tả ngắn *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={shortDesc}
-                  onChange={(e) => setShortDesc(e.target.value)}
-                  placeholder="Tóm tắt điểm mạnh nổi bật trên thẻ sản phẩm"
-                  className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-ocean-600"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    {createMode === 'SIGNAL'
-                      ? 'Phí đăng ký Copy (USD/tháng) *'
-                      : 'Giá bán trọn đời (USD) *'}
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    required
-                    value={price}
-                    onChange={(e) => setPrice(e.target.value)}
-                    placeholder="Nhập 0 nếu miễn phí"
-                    className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-ocean-600"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Nền tảng hỗ trợ
-                  </label>
-                  <select
-                    value={platform}
-                    onChange={(e) => setPlatform(e.target.value as 'MT4' | 'MT5' | 'BOTH')}
-                    className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-ocean-600"
-                  >
-                    <option value="MT5">MetaTrader 5 (MT5)</option>
-                    <option value="MT4">MetaTrader 4 (MT4)</option>
-                    <option value="BOTH">Hỗ trợ cả MT4 & MT5</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Dynamic Fields by ProductType */}
-              {createMode === 'BOT_EA' ? (
-                <div className="grid grid-cols-3 gap-3 p-3.5 rounded-2xl bg-ocean-50/50 border border-ocean-100">
-                  <div>
-                    <label className="block text-xs font-bold text-ocean-900 uppercase mb-1">
-                      Win Rate (%)
-                    </label>
-                    <input
-                      type="number"
-                      step="0.1"
-                      value={winRate}
-                      onChange={(e) => setWinRate(e.target.value)}
-                      placeholder="VD: 78.5"
-                      className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-ocean-900 uppercase mb-1">
-                      Max Drawdown (%)
-                    </label>
-                    <input
-                      type="number"
-                      step="0.1"
-                      value={maxDrawdown}
-                      onChange={(e) => setMaxDrawdown(e.target.value)}
-                      placeholder="VD: 10.2"
-                      className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-ocean-900 uppercase mb-1">
-                      Profit Factor
-                    </label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={profitFactor}
-                      onChange={(e) => setProfitFactor(e.target.value)}
-                      placeholder="VD: 2.15"
-                      className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
-                    />
-                  </div>
-                </div>
-              ) : createMode === 'SIGNAL' ? (
-                <div className="space-y-3 p-4 rounded-2xl bg-emerald-50/50 border border-emerald-100">
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                      <label className="block text-xs font-bold text-emerald-900 uppercase mb-1">
-                        Nhóm Signal
-                      </label>
-                      <select
-                        value={signalCategory}
-                        onChange={(e) => setSignalCategory(e.target.value as SignalCategory)}
-                        className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
-                      >
-                        <option value="GOLD_SCALPING">Chuyên Vàng (XAUUSD)</option>
-                        <option value="PROPFIRM_SAFE">An toàn Quỹ PropFirm</option>
-                        <option value="SWING_FOREX">Swing Forex G7</option>
-                        <option value="CRYPTO_INDEX">Chỉ số Mỹ & Crypto</option>
-                        <option value="DAY_TRADING">Đánh Phiên Intraday</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-emerald-900 uppercase mb-1">
-                        Mức độ rủi ro
-                      </label>
-                      <select
-                        value={signalRisk}
-                        onChange={(e) => setSignalRisk(e.target.value as SignalRisk)}
-                        className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
-                      >
-                        <option value="LOW">Rủi ro Thấp (Low)</option>
-                        <option value="MEDIUM">Rủi ro Vừa (Medium)</option>
-                        <option value="HIGH">Tăng trưởng Mạnh (High)</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-emerald-900 uppercase mb-1">
-                        Sàn gốc (Broker)
-                      </label>
-                      <input
-                        type="text"
-                        value={brokerServer}
-                        onChange={(e) => setBrokerServer(e.target.value)}
-                        placeholder="Exness-MT5Real"
-                        className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <div>
-                      <label className="block text-xs font-bold text-emerald-900 uppercase mb-1">
-                        Tăng trưởng (%)
-                      </label>
-                      <input
-                        type="number"
-                        step="0.1"
-                        value={growthPercent}
-                        onChange={(e) => setGrowthPercent(e.target.value)}
-                        placeholder="VD: 348.5"
-                        className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-emerald-900 uppercase mb-1">
-                        TB Tháng (%)
-                      </label>
-                      <input
-                        type="number"
-                        step="0.1"
-                        value={monthlyAvg}
-                        onChange={(e) => setMonthlyAvg(e.target.value)}
-                        placeholder="VD: 14.6"
-                        className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-emerald-900 uppercase mb-1">
-                        Max DD (%)
-                      </label>
-                      <input
-                        type="number"
-                        step="0.1"
-                        value={maxDrawdown}
-                        onChange={(e) => setMaxDrawdown(e.target.value)}
-                        placeholder="VD: 8.4"
-                        className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-emerald-900 uppercase mb-1">
-                        Vốn tối thiểu ($)
-                      </label>
-                      <input
-                        type="number"
-                        min="0"
-                        value={minDeposit}
-                        onChange={(e) => setMinDeposit(e.target.value)}
-                        placeholder="VD: 300"
-                        className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
-                      />
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-3 p-4 rounded-2xl bg-indigo-50/50 border border-indigo-100">
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                      <label className="block text-xs font-bold text-indigo-900 uppercase mb-1">
-                        Nhóm Chỉ báo
-                      </label>
-                      <select
-                        value={category}
-                        onChange={(e) => setCategory(e.target.value as IndicatorCategory)}
-                        className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
-                      >
-                        <option value="SMC_ICT">SMC / ICT Smart Money</option>
-                        <option value="TREND_SIGNAL">Tín hiệu Xu hướng</option>
-                        <option value="VOLUME_FLOW">Volume & Orderflow</option>
-                        <option value="OSCILLATOR">Động lượng & Phân kỳ</option>
-                        <option value="MULTI_TIMEFRAME">Đa khung thời gian</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-indigo-900 uppercase mb-1">
-                        Độ chuẩn xác (%)
-                      </label>
-                      <input
-                        type="number"
-                        step="0.1"
-                        value={accuracyRate}
-                        onChange={(e) => setAccuracyRate(e.target.value)}
-                        placeholder="VD: 86.5"
-                        className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-indigo-900 uppercase mb-1">
-                        Khung thời gian
-                      </label>
-                      <input
-                        type="text"
-                        value={timeframes}
-                        onChange={(e) => setTimeframes(e.target.value)}
-                        placeholder="M5, M15, H1, H4"
-                        className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-6 pt-1">
-                    <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={isNonRepaint}
-                        onChange={(e) => setIsNonRepaint(e.target.checked)}
-                        className="rounded text-indigo-600"
-                      />
-                      Cam kết 100% Non-Repaint (Không vẽ lại)
-                    </label>
-
-                    <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={hasAlert}
-                        onChange={(e) => setHasAlert(e.target.checked)}
-                        className="rounded text-indigo-600"
-                      />
-                      Tích hợp Cảnh báo Alert (Popup / Mobile / Telegram)
-                    </label>
-                  </div>
-                </div>
-              )}
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                  Mô tả chi tiết sản phẩm
-                </label>
-                <textarea
-                  rows={3}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Hướng dẫn thông số cài đặt, chiến lược sử dụng..."
-                  className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none resize-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                  File biên dịch (.ex4 / .ex5)
-                </label>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".ex4,.ex5"
-                  className="hidden"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) setMainFileName(f.name);
-                  }}
-                />
+                  <Compass className="w-4 h-4 text-slate-400" />
+                  Xem Cửa hàng (Storefront)
+                </Link>
+                <a
+                  href="http://localhost:4000/api/docs"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-emerald-700 hover:bg-emerald-50 transition-colors"
+                >
+                  <ExternalLink className="w-4 h-4 text-emerald-600" />
+                  Swagger API CRUD
+                </a>
                 <button
                   type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="w-full py-3.5 border-2 border-dashed border-slate-300 rounded-xl text-center hover:border-ocean-400 hover:bg-ocean-50/50 transition-all text-xs text-slate-500"
+                  onClick={() => {
+                    logout();
+                    router.push('/');
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors"
                 >
-                  <Upload className="w-5 h-5 mx-auto mb-1 text-slate-400" />
-                  {mainFileName ? (
-                    <span className="font-bold text-ocean-700">{mainFileName}</span>
-                  ) : (
-                    <span>Click chọn file .ex4 / .ex5</span>
-                  )}
+                  <LogOut className="w-4 h-4 text-rose-500" />
+                  Đăng xuất
+                </button>
+              </div>
+            </nav>
+          </div>
+        </aside>
+
+        {/* ================================================================ */}
+        {/* MAIN WORKSPACE CONTENT                                           */}
+        {/* ================================================================ */}
+        <main className="flex-1 min-w-0 w-full space-y-6">
+          {/* ============================================================== */}
+          {/* 1. OVERVIEW                                                    */}
+          {/* ============================================================== */}
+          {activeSection === 'OVERVIEW' && (
+            <div className="space-y-6">
+              {/* Welcome Header + Quick Actions */}
+              <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-ocean-600">
+                    Bảng Điều Khiển Tổng Quan
+                  </p>
+                  <h1 className="text-2xl font-black text-slate-900 mt-0.5">
+                    Quản trị Shop Bot EA, Indicator & Signal
+                  </h1>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Đăng mới, chỉnh sửa nội dung sản phẩm và theo dõi toàn bộ yêu cầu liên hệ thuê từ khách hàng.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => {
+                      setActiveSection('BOTS');
+                      setEditingBot(null);
+                      setShowBotForm(true);
+                    }}
+                  >
+                    <Plus className="w-4 h-4" />
+                    Đăng Bot
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    className="!bg-indigo-600 hover:!bg-indigo-700"
+                    onClick={() => {
+                      setActiveSection('INDICATORS');
+                      setEditingIndicator(null);
+                      setShowIndicatorForm(true);
+                    }}
+                  >
+                    <Plus className="w-4 h-4" />
+                    Đăng Indicator
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    className="!bg-emerald-600 hover:!bg-emerald-700"
+                    onClick={() => {
+                      setActiveSection('SIGNALS');
+                      setEditingSignal(null);
+                      setShowSignalForm(true);
+                    }}
+                  >
+                    <Plus className="w-4 h-4" />
+                    Đăng Signal
+                  </Button>
+                </div>
+              </div>
+
+              {/* 5 KPI Cards */}
+              <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+                <button
+                  type="button"
+                  onClick={() => setActiveSection('BOTS')}
+                  className="text-left bg-white rounded-2xl border border-slate-200 hover:border-ocean-300 p-5 shadow-sm transition-all"
+                >
+                  <div className="flex items-center gap-2 text-xs text-slate-400 mb-2">
+                    <BotIcon className="w-4 h-4 text-ocean-600" />
+                    <span className="font-bold uppercase">Bot Trading</span>
+                  </div>
+                  <p className="text-3xl font-black text-ocean-900">{bots.length}</p>
+                  <p className="text-[11px] text-slate-500 mt-1">Đang mở bán / thuê</p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveSection('INDICATORS')}
+                  className="text-left bg-white rounded-2xl border border-slate-200 hover:border-indigo-300 p-5 shadow-sm transition-all"
+                >
+                  <div className="flex items-center gap-2 text-xs text-slate-400 mb-2">
+                    <Activity className="w-4 h-4 text-indigo-600" />
+                    <span className="font-bold uppercase">Indicator</span>
+                  </div>
+                  <p className="text-3xl font-black text-indigo-700">{indicators.length}</p>
+                  <p className="text-[11px] text-slate-500 mt-1">Chỉ báo kỹ thuật</p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveSection('SIGNALS')}
+                  className="text-left bg-white rounded-2xl border border-slate-200 hover:border-emerald-300 p-5 shadow-sm transition-all"
+                >
+                  <div className="flex items-center gap-2 text-xs text-slate-400 mb-2">
+                    <Radio className="w-4 h-4 text-emerald-600" />
+                    <span className="font-bold uppercase">Signal Live</span>
+                  </div>
+                  <p className="text-3xl font-black text-emerald-700">{signals.length}</p>
+                  <p className="text-[11px] text-slate-500 mt-1">Kênh Copy Trade</p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveSection('INQUIRIES')}
+                  className="text-left bg-white rounded-2xl border border-amber-200 hover:border-amber-400 p-5 shadow-sm transition-all"
+                >
+                  <div className="flex items-center gap-2 text-xs text-amber-600 mb-2">
+                    <MessageSquare className="w-4 h-4 text-amber-600" />
+                    <span className="font-bold uppercase">Khách liên hệ</span>
+                  </div>
+                  <p className="text-3xl font-black text-amber-700">{inquiries.length}</p>
+                  <p className="text-[11px] text-rose-600 font-bold mt-1">
+                    {newInquiriesCount} yêu cầu mới chưa gọi
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveSection('CUSTOMERS')}
+                  className="text-left bg-white rounded-2xl border border-slate-200 hover:border-sky-300 p-5 shadow-sm transition-all col-span-2 lg:col-span-1"
+                >
+                  <div className="flex items-center gap-2 text-xs text-slate-400 mb-2">
+                    <Users className="w-4 h-4 text-sky-600" />
+                    <span className="font-bold uppercase">Khách hàng</span>
+                  </div>
+                  <p className="text-3xl font-black text-slate-900">{customersOnly.length}</p>
+                  <p className="text-[11px] text-slate-500 mt-1">Tài khoản đăng ký</p>
                 </button>
               </div>
 
-              <div className="flex gap-2 pt-2 border-t border-slate-100">
+              {/* Latest Inquiries Preview */}
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                  <h2 className="text-sm font-black text-slate-800 uppercase tracking-wider flex items-center gap-2">
+                    <MessageSquare className="w-4 h-4 text-amber-600" />
+                    Yêu cầu Liên hệ Thuê mới nhất
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => setActiveSection('INQUIRIES')}
+                    className="text-xs font-bold text-ocean-600 hover:underline"
+                  >
+                    Xem tất cả ({inquiries.length}) →
+                  </button>
+                </div>
+
+                <div className="divide-y divide-slate-100">
+                  {inquiries.slice(0, 3).map((inq) => (
+                    <div
+                      key={inq.id}
+                      className="px-6 py-4 flex items-center justify-between flex-wrap gap-3 hover:bg-slate-50/70"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-sm font-bold text-slate-900">{inq.fullName}</span>
+                          <span className="text-xs font-mono text-ocean-700 font-bold">{inq.phone}</span>
+                          <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                            {inq.productType}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-500 mt-0.5 truncate">
+                          Muốn thuê <strong>{inq.productTitle}</strong> ({inq.rentalPlan})
+                        </p>
+                      </div>
+                      <span
+                        className={`text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full ${
+                          inq.status === 'NEW'
+                            ? 'bg-rose-100 text-rose-700'
+                            : inq.status === 'CONTACTED'
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-emerald-100 text-emerald-700'
+                        }`}
+                      >
+                        {inq.status === 'NEW'
+                          ? 'Mới gửi'
+                          : inq.status === 'CONTACTED'
+                            ? 'Đã liên hệ'
+                            : 'Đã chốt'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ============================================================== */}
+          {/* 2. BOT TRADING                                                 */}
+          {/* ============================================================== */}
+          {activeSection === 'BOTS' && (
+            <div className="space-y-5">
+              <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h1 className="text-xl font-black text-slate-900 flex items-center gap-2">
+                    <BotIcon className="w-6 h-6 text-ocean-600" />
+                    Quản lý Bot Trading ({bots.length})
+                  </h1>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Đăng mới, chỉnh sửa chỉ số Winrate, Drawdown, Vốn tối thiểu và nội dung chi tiết Bot EA.
+                  </p>
+                </div>
+
                 <Button
-                  type="submit"
                   variant="primary"
-                  className={`flex-1 ${
-                    createMode === 'SIGNAL'
-                      ? '!bg-emerald-600 hover:!bg-emerald-700'
-                      : createMode === 'INDICATOR'
-                        ? '!bg-indigo-600 hover:!bg-indigo-700'
-                        : ''
-                  }`}
+                  onClick={() => {
+                    setEditingBot(null);
+                    setShowBotForm(!showBotForm);
+                  }}
                 >
-                  {editingId
-                    ? 'Lưu thay đổi cập nhật'
-                    : createMode === 'SIGNAL'
-                      ? 'Xuất bản vào Danh sách Signal'
-                      : createMode === 'INDICATOR'
-                        ? 'Xuất bản vào Danh sách Indicator'
-                        : 'Xuất bản vào Danh sách Bot EA'}
-                </Button>
-                <Button type="button" variant="ghost" onClick={() => setCreateMode(null)}>
-                  Hủy
+                  <Plus className="w-4 h-4" />
+                  {showBotForm ? 'Ẩn Form đăng Bot' : 'Tạo Bot Trading mới'}
                 </Button>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
+
+              {showBotForm && (
+                <ProductFormBuilder
+                  key={editingBot?.id || 'new-bot'}
+                  productType="BOT_EA"
+                  editingBot={editingBot}
+                  onSubmit={handleProductFormSubmit}
+                  onCancel={() => {
+                    setShowBotForm(false);
+                    setEditingBot(null);
+                  }}
+                />
+              )}
+
+              {/* Search & List */}
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <span className="text-xs font-black uppercase tracking-wider text-slate-500">
+                    Danh sách Bot Trading đang hiển thị
+                  </span>
+                  <div className="relative w-full sm:w-72">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                    <input
+                      type="text"
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      placeholder="Tìm tên Bot EA..."
+                      className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-ocean-600"
+                    />
+                  </div>
+                </div>
+
+                <div className="divide-y divide-slate-100">
+                  {filteredBots.map((b) => (
+                    <div
+                      key={b.id}
+                      className="p-5 flex items-center justify-between flex-wrap gap-4 hover:bg-slate-50/60 transition-colors"
+                    >
+                      <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                        <img
+                          src={
+                            b.thumbnailUrl ||
+                            'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=200&q=80'
+                          }
+                          alt={b.title}
+                          className="w-14 h-14 rounded-xl object-cover border border-slate-200 flex-shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h3 className="text-sm font-bold text-slate-900 truncate">{b.title}</h3>
+                            <Badge platform={b.platform} />
+                            <span className="text-xs font-mono text-slate-400">v{b.version}</span>
+                          </div>
+                          <p className="text-xs text-slate-500 line-clamp-1 mt-0.5">{b.shortDesc}</p>
+                          <div className="flex items-center gap-3 text-xs text-slate-500 mt-1 flex-wrap">
+                            <span>
+                              Giá: <strong className="text-ocean-900">{formatCurrency(b.price)}</strong>
+                            </span>
+                            <span>•</span>
+                            <span className="text-violet-700 font-semibold">
+                              Vốn tối thiểu: ${(b.minDeposit ?? 500).toLocaleString('en-US')}
+                            </span>
+                            <span>•</span>
+                            <span className="text-profit font-bold">{b.winRate}% Win</span>
+                            <span>•</span>
+                            <span className="text-drawdown font-bold">{b.maxDrawdown}% DD</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <Link href={`/bots/${b.slug}`}>
+                          <Button variant="outline" size="sm">
+                            <Eye className="w-3.5 h-3.5" />
+                            Xem
+                          </Button>
+                        </Link>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setEditingBot(b);
+                            setShowBotForm(true);
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          }}
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                          Sửa
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="!text-rose-600 !border-rose-200 hover:!bg-rose-50"
+                          onClick={() => handleDeleteBot(b)}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Xóa
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ============================================================== */}
+          {/* 3. INDICATOR                                                   */}
+          {/* ============================================================== */}
+          {activeSection === 'INDICATORS' && (
+            <div className="space-y-5">
+              <div className="bg-white rounded-3xl border border-indigo-200 p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h1 className="text-xl font-black text-slate-900 flex items-center gap-2">
+                    <Activity className="w-6 h-6 text-indigo-600" />
+                    Quản lý Indicator ({indicators.length})
+                  </h1>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Đăng mới, cập nhật nhóm chỉ báo SMC/Volume/Trend, độ chuẩn xác và thông tin hiển thị.
+                  </p>
+                </div>
+
+                <Button
+                  variant="primary"
+                  className="!bg-indigo-600 hover:!bg-indigo-700"
+                  onClick={() => {
+                    setEditingIndicator(null);
+                    setShowIndicatorForm(!showIndicatorForm);
+                  }}
+                >
+                  <Plus className="w-4 h-4" />
+                  {showIndicatorForm ? 'Ẩn Form đăng Indicator' : 'Tạo Indicator mới'}
+                </Button>
+              </div>
+
+              {showIndicatorForm && (
+                <ProductFormBuilder
+                  key={editingIndicator?.id || 'new-ind'}
+                  productType="INDICATOR"
+                  editingIndicator={editingIndicator}
+                  onSubmit={handleProductFormSubmit}
+                  onCancel={() => {
+                    setShowIndicatorForm(false);
+                    setEditingIndicator(null);
+                  }}
+                />
+              )}
+
+              <div className="bg-white rounded-2xl border border-indigo-200/80 shadow-sm overflow-hidden">
+                <div className="px-6 py-4 border-b border-indigo-100 bg-indigo-50/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <span className="text-xs font-black uppercase tracking-wider text-indigo-800">
+                    Danh sách Indicator đang hiển thị
+                  </span>
+                  <div className="relative w-full sm:w-72">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                    <input
+                      type="text"
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      placeholder="Tìm tên Indicator..."
+                      className="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                    />
+                  </div>
+                </div>
+
+                <div className="divide-y divide-slate-100">
+                  {filteredIndicators.map((ind) => (
+                    <div
+                      key={ind.id}
+                      className="p-5 flex items-center justify-between flex-wrap gap-4 hover:bg-indigo-50/20 transition-colors"
+                    >
+                      <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                        <img
+                          src={
+                            ind.thumbnailUrl ||
+                            'https://images.unsplash.com/photo-1642790106117-e829e14a795f?auto=format&fit=crop&w=200&q=80'
+                          }
+                          alt={ind.title}
+                          className="w-14 h-14 rounded-xl object-cover border border-indigo-100 flex-shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h3 className="text-sm font-bold text-slate-900 truncate">{ind.title}</h3>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">
+                              {INDICATOR_CATEGORY_LABELS[ind.category]}
+                            </span>
+                            <Badge platform={ind.platform} />
+                          </div>
+                          <p className="text-xs text-slate-500 line-clamp-1 mt-0.5">{ind.shortDesc}</p>
+                          <div className="flex items-center gap-3 text-xs text-slate-500 mt-1 flex-wrap">
+                            <span>
+                              Giá: <strong className="text-indigo-900">{formatCurrency(ind.price)}</strong>
+                            </span>
+                            <span>•</span>
+                            <span className="text-profit font-bold">{ind.accuracyRate}% Chuẩn xác</span>
+                            <span>•</span>
+                            <span>Khung: {ind.timeframes}</span>
+                            {ind.hasAlert && (
+                              <span className="inline-flex items-center gap-1 text-amber-700 font-semibold">
+                                <BellRing className="w-3 h-3" /> Có Alert
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <Link href={`/indicators/${ind.slug}`}>
+                          <Button variant="outline" size="sm">
+                            <Eye className="w-3.5 h-3.5" />
+                            Xem
+                          </Button>
+                        </Link>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setEditingIndicator(ind);
+                            setShowIndicatorForm(true);
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          }}
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                          Sửa
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="!text-rose-600 !border-rose-200 hover:!bg-rose-50"
+                          onClick={() => handleDeleteIndicator(ind)}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Xóa
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ============================================================== */}
+          {/* 4. SIGNAL                                                      */}
+          {/* ============================================================== */}
+          {activeSection === 'SIGNALS' && (
+            <div className="space-y-5">
+              <div className="bg-white rounded-3xl border border-emerald-200 p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h1 className="text-xl font-black text-slate-900 flex items-center gap-2">
+                    <Radio className="w-6 h-6 text-emerald-600" />
+                    Quản lý Signal Copy Trade ({signals.length})
+                  </h1>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Quản lý kênh tín hiệu tài khoản Live, tăng trưởng %, sàn gốc, số người copy và vốn tối thiểu.
+                  </p>
+                </div>
+
+                <Button
+                  variant="primary"
+                  className="!bg-emerald-600 hover:!bg-emerald-700"
+                  onClick={() => {
+                    setEditingSignal(null);
+                    setShowSignalForm(!showSignalForm);
+                  }}
+                >
+                  <Plus className="w-4 h-4" />
+                  {showSignalForm ? 'Ẩn Form đăng Signal' : 'Tạo Signal mới'}
+                </Button>
+              </div>
+
+              {showSignalForm && (
+                <ProductFormBuilder
+                  key={editingSignal?.id || 'new-sig'}
+                  productType="SIGNAL"
+                  editingSignal={editingSignal}
+                  onSubmit={handleProductFormSubmit}
+                  onCancel={() => {
+                    setShowSignalForm(false);
+                    setEditingSignal(null);
+                  }}
+                />
+              )}
+
+              <div className="bg-white rounded-2xl border border-emerald-200/80 shadow-sm overflow-hidden">
+                <div className="px-6 py-4 border-b border-emerald-100 bg-emerald-50/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <span className="text-xs font-black uppercase tracking-wider text-emerald-800">
+                    Danh sách Kênh Signal đang hiển thị
+                  </span>
+                  <div className="relative w-full sm:w-72">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                    <input
+                      type="text"
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      placeholder="Tìm tên kênh Signal..."
+                      className="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    />
+                  </div>
+                </div>
+
+                <div className="divide-y divide-slate-100">
+                  {filteredSignals.map((sig) => (
+                    <div
+                      key={sig.id}
+                      className="p-5 flex items-center justify-between flex-wrap gap-4 hover:bg-emerald-50/20 transition-colors"
+                    >
+                      <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                        <img
+                          src={
+                            sig.thumbnailUrl ||
+                            'https://images.unsplash.com/photo-1640340434855-6084b1f4901c?auto=format&fit=crop&w=200&q=80'
+                          }
+                          alt={sig.title}
+                          className="w-14 h-14 rounded-xl object-cover border border-emerald-100 flex-shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h3 className="text-sm font-bold text-slate-900 truncate">{sig.title}</h3>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                              {SIGNAL_CATEGORY_LABELS[sig.category]}
+                            </span>
+                            <Badge platform={sig.platform} />
+                          </div>
+                          <p className="text-xs text-slate-500 line-clamp-1 mt-0.5">{sig.shortDesc}</p>
+                          <div className="flex items-center gap-3 text-xs text-slate-500 mt-1 flex-wrap">
+                            <span className="text-profit font-bold">+{sig.growthPercent}% Growth</span>
+                            <span>•</span>
+                            <span className="text-drawdown font-bold">{sig.maxDrawdown}% DD</span>
+                            <span>•</span>
+                            <span className="inline-flex items-center gap-1 font-mono">
+                              <Server className="w-3 h-3" /> {sig.brokerServer}
+                            </span>
+                            <span>•</span>
+                            <span>{SIGNAL_RISK_LABELS[sig.riskLevel]}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <Link href={`/signals/${sig.slug}`}>
+                          <Button variant="outline" size="sm">
+                            <Eye className="w-3.5 h-3.5" />
+                            Xem
+                          </Button>
+                        </Link>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setEditingSignal(sig);
+                            setShowSignalForm(true);
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          }}
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                          Sửa
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="!text-rose-600 !border-rose-200 hover:!bg-rose-50"
+                          onClick={() => handleDeleteSignal(sig)}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Xóa
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ============================================================== */}
+          {/* 5. KHÁCH HÀNG LIÊN HỆ                                          */}
+          {/* ============================================================== */}
+          {activeSection === 'INQUIRIES' && (
+            <div className="space-y-5">
+              <div className="bg-white rounded-3xl border border-amber-200 p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h1 className="text-xl font-black text-slate-900 flex items-center gap-2">
+                    <MessageSquare className="w-6 h-6 text-amber-600" />
+                    Khách hàng liên hệ thuê ({inquiries.length})
+                  </h1>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Toàn bộ yêu cầu từ Form liên hệ thuê trên trang Bot Trading, Indicator và Signal.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+                  {(
+                    [
+                      { key: 'ALL', label: 'Tất cả' },
+                      { key: 'NEW', label: 'Mới gửi' },
+                      { key: 'CONTACTED', label: 'Đã liên hệ' },
+                      { key: 'CLOSED', label: 'Đã chốt' },
+                    ] as const
+                  ).map((st) => (
+                    <button
+                      key={st.key}
+                      type="button"
+                      onClick={() => setInquiryFilter(st.key)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                        inquiryFilter === st.key
+                          ? 'bg-white text-slate-900 shadow-sm'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {st.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm divide-y divide-slate-100 overflow-hidden">
+                {filteredInquiries.length === 0 ? (
+                  <div className="p-12 text-center text-sm text-slate-500">
+                    Không có yêu cầu liên hệ nào ở trạng thái này.
+                  </div>
+                ) : (
+                  filteredInquiries.map((inq) => (
+                    <div
+                      key={inq.id}
+                      className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-amber-50/20 transition-colors"
+                    >
+                      <div className="space-y-1.5 flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-sm font-black text-slate-900">{inq.fullName}</span>
+                          <span className="inline-flex items-center gap-1 text-xs font-mono font-bold text-ocean-800 bg-ocean-50 px-2.5 py-0.5 rounded-lg border border-ocean-200">
+                            <Phone className="w-3 h-3" />
+                            {inq.phone}
+                          </span>
+                          {inq.telegram && (
+                            <span className="inline-flex items-center gap-1 text-xs font-mono text-sky-700 bg-sky-50 px-2 py-0.5 rounded-lg border border-sky-200">
+                              <Send className="w-3 h-3" />
+                              {inq.telegram}
+                            </span>
+                          )}
+                          <span
+                            className={`text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full ${
+                              inq.status === 'NEW'
+                                ? 'bg-rose-100 text-rose-700'
+                                : inq.status === 'CONTACTED'
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : 'bg-emerald-100 text-emerald-700'
+                            }`}
+                          >
+                            {inq.status === 'NEW'
+                              ? 'Mới gửi'
+                              : inq.status === 'CONTACTED'
+                                ? 'Đã liên hệ'
+                                : 'Đã chốt'}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-2 flex-wrap text-xs">
+                          <span
+                            className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${
+                              inq.productType === 'SIGNAL'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : inq.productType === 'INDICATOR'
+                                  ? 'bg-indigo-100 text-indigo-800'
+                                  : 'bg-ocean-100 text-ocean-900'
+                            }`}
+                          >
+                            {inq.productType}
+                          </span>
+                          <span className="font-bold text-slate-800">{inq.productTitle}</span>
+                          <span className="text-slate-400">•</span>
+                          <span className="text-slate-600 inline-flex items-center gap-1">
+                            <Clock className="w-3 h-3" /> {inq.rentalPlan}
+                          </span>
+                          {inq.capitalRange && (
+                            <>
+                              <span className="text-slate-400">•</span>
+                              <span className="text-slate-600 inline-flex items-center gap-1">
+                                <Wallet className="w-3 h-3" /> Vốn: <strong>{inq.capitalRange}</strong>
+                              </span>
+                            </>
+                          )}
+                        </div>
+
+                        {inq.note && (
+                          <p className="text-xs text-slate-600 bg-slate-50 border border-slate-100 rounded-xl px-3 py-2">
+                            “{inq.note}”
+                          </p>
+                        )}
+                        <p className="text-[11px] text-slate-400">
+                          {inq.email ? `${inq.email} • ` : ''}
+                          Ngày gửi: {formatDate(inq.createdAt)}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
+                        {inq.status !== 'CONTACTED' && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleUpdateInquiryStatus(inq.id, 'CONTACTED')}
+                          >
+                            Đã liên hệ
+                          </Button>
+                        )}
+                        {inq.status !== 'CLOSED' && (
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            className="!bg-emerald-600 hover:!bg-emerald-700"
+                            onClick={() => handleUpdateInquiryStatus(inq.id, 'CLOSED')}
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            Đã chốt
+                          </Button>
+                        )}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="!text-rose-600 !border-rose-200 hover:!bg-rose-50"
+                          onClick={() => handleDeleteInquiry(inq.id)}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Xóa
+                        </Button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* ============================================================== */}
+          {/* 6. THÔNG TIN KHÁCH HÀNG                                        */}
+          {/* ============================================================== */}
+          {activeSection === 'CUSTOMERS' && (
+            <div className="space-y-5">
+              <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h1 className="text-xl font-black text-slate-900 flex items-center gap-2">
+                    <Users className="w-6 h-6 text-sky-600" />
+                    Thông tin Khách hàng ({customersOnly.length})
+                  </h1>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Danh sách tài khoản khách hàng đã đăng ký trên hệ thống OceanEA.
+                  </p>
+                </div>
+
+                <div className="relative w-full sm:w-72">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                  <input
+                    type="text"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    placeholder="Tìm tên hoặc email khách hàng..."
+                    className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-ocean-600"
+                  />
+                </div>
+              </div>
+
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase">
+                      <tr>
+                        <th className="px-5 py-3.5">Khách hàng</th>
+                        <th className="px-5 py-3.5">Email</th>
+                        <th className="px-5 py-3.5">Vai trò</th>
+                        <th className="px-5 py-3.5">Ngày tham gia</th>
+                        <th className="px-5 py-3.5 text-right">Thao tác</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredCustomers.map((cust) => (
+                        <tr key={cust.id} className="hover:bg-slate-50/70 transition-colors">
+                          <td className="px-5 py-4">
+                            <div className="flex items-center gap-3">
+                              <div className="w-9 h-9 rounded-xl bg-ocean-100 text-ocean-800 font-black flex items-center justify-center">
+                                {cust.fullName?.[0]?.toUpperCase() || 'U'}
+                              </div>
+                              <span className="font-bold text-slate-900">{cust.fullName}</span>
+                            </div>
+                          </td>
+                          <td className="px-5 py-4 font-mono text-slate-600">{cust.email}</td>
+                          <td className="px-5 py-4">
+                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-sky-100 text-sky-800">
+                              {cust.role}
+                            </span>
+                          </td>
+                          <td className="px-5 py-4 text-slate-500">{formatDate(cust.createdAt)}</td>
+                          <td className="px-5 py-4 text-right">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="!text-rose-600 !border-rose-200 hover:!bg-rose-50"
+                              onClick={() => handleDeleteCustomer(cust)}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              Xóa
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ============================================================== */}
+          {/* 7. THÔNG TIN ADMIN                                             */}
+          {/* ============================================================== */}
+          {activeSection === 'ADMIN_PROFILE' && (
+            <div className="space-y-6">
+              <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm">
+                <h1 className="text-xl font-black text-slate-900 flex items-center gap-2">
+                  <UserCog className="w-6 h-6 text-slate-800" />
+                  Thông tin Quản trị viên (Admin)
+                </h1>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Quản lý hồ sơ quản trị và thông tin kênh liên hệ nhận yêu cầu thuê từ khách hàng.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                {/* Admin Card */}
+                <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-5">
+                  <div className="flex items-center gap-4">
+                    <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-500 to-slate-900 text-white flex items-center justify-center text-2xl font-black shadow-md">
+                      {adminFullName[0]?.toUpperCase() || 'A'}
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-black text-slate-900">{adminFullName}</h2>
+                      <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
+                        <Mail className="w-3.5 h-3.5" />
+                        {user?.email || 'admin@oceanea.com'}
+                      </p>
+                      <span className="inline-block mt-1.5 text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+                        Quyền hạn cao nhất (ADMIN)
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5 text-xs">
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Hotline / Zalo công ty:</span>
+                      <strong className="font-mono text-slate-900">{adminHotline}</strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Telegram hỗ trợ:</span>
+                      <strong className="font-mono text-sky-700">{adminTelegram}</strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Tổng sản phẩm đang quản lý:</span>
+                      <strong className="text-ocean-800">
+                        {bots.length + indicators.length + signals.length} sản phẩm
+                      </strong>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Edit Admin Info Form */}
+                <form
+                  onSubmit={handleSaveAdminProfile}
+                  className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4"
+                >
+                  <h3 className="text-sm font-black uppercase tracking-wider text-slate-800 pb-2 border-b border-slate-100">
+                    Cập nhật Hồ sơ & Kênh hỗ trợ
+                  </h3>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Tên hiển thị Admin *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={adminFullName}
+                      onChange={(e) => setAdminFullName(e.target.value)}
+                      className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-ocean-600"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                        Số Hotline / Zalo nhận đơn
+                      </label>
+                      <input
+                        type="text"
+                        value={adminHotline}
+                        onChange={(e) => setAdminHotline(e.target.value)}
+                        className="w-full px-3.5 py-2.5 text-sm font-mono bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-ocean-600"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                        Telegram Official
+                      </label>
+                      <input
+                        type="text"
+                        value={adminTelegram}
+                        onChange={(e) => setAdminTelegram(e.target.value)}
+                        className="w-full px-3.5 py-2.5 text-sm font-mono bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-ocean-600"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Mô tả bộ phận quản trị
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={adminCompanyNote}
+                      onChange={(e) => setAdminCompanyNote(e.target.value)}
+                      className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-ocean-600 resize-none"
+                    />
+                  </div>
+
+                  <Button type="submit" variant="primary" size="lg" isLoading={savingProfile}>
+                    <Save className="w-4 h-4" />
+                    Lưu thông tin Admin
+                  </Button>
+                </form>
+              </div>
+            </div>
+          )}
+        </main>
+      </div>
     </div>
   );
 }

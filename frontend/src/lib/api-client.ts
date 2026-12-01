@@ -12,6 +12,8 @@ import {
   Order,
   ProductType,
   User,
+  ContactInquiry,
+  InquiryStatus,
 } from '@/types';
 import { useAuthStore } from '@/store/useAuthStore';
 
@@ -259,4 +261,42 @@ export const licensesApi = {
     indicatorId?: string;
     signalId?: string;
   }) => apiClient.post<ApiResponse<{ valid: boolean }>>('/licenses/verify', body),
+};
+
+export const inquiriesApi = {
+  create: (body: {
+    fullName: string;
+    phone: string;
+    email?: string;
+    telegram?: string;
+    productType: ProductType;
+    productId?: string;
+    productTitle: string;
+    rentalPlan?: string;
+    capitalRange?: string;
+    note?: string;
+  }) => apiClient.post<ApiResponse<ContactInquiry>>('/inquiries', body),
+
+  getAll: () =>
+    apiClient.get<ApiResponse<ContactInquiry[]>>('/inquiries'),
+
+  updateStatus: (id: string, status: InquiryStatus) =>
+    apiClient.patch<ApiResponse<ContactInquiry>>(`/inquiries/${id}/status`, { status }),
+
+  delete: (id: string) =>
+    apiClient.delete<ApiResponse<{ id: string; message: string }>>(`/inquiries/${id}`),
+};
+
+export const usersApi = {
+  getAll: () =>
+    apiClient.get<ApiResponse<User[]>>('/users'),
+
+  getProfile: () =>
+    apiClient.get<ApiResponse<User>>('/users/profile'),
+
+  updateProfile: (body: { fullName?: string }) =>
+    apiClient.patch<ApiResponse<User>>('/users/profile', body),
+
+  delete: (id: string) =>
+    apiClient.delete<ApiResponse<{ id: string; message: string }>>(`/users/${id}`),
 };

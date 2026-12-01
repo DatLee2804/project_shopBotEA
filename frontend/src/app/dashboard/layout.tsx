@@ -23,6 +23,11 @@ export default function DashboardLayout({
 
   const isAdmin = user?.role === 'ADMIN';
 
+  // Trang /dashboard/admin có thanh điều hướng 7 mục riêng biệt toàn màn hình
+  if (pathname?.startsWith('/dashboard/admin')) {
+    return <div className="min-h-[calc(100vh-4rem)] bg-canvas">{children}</div>;
+  }
+
   const userLinks = [
     {
       href: '/dashboard/licenses',

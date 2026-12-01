@@ -176,6 +176,7 @@ export class BotsService {
         winRate: dto.winRate || 0,
         maxDrawdown: dto.maxDrawdown || 0,
         profitFactor: dto.profitFactor || 0,
+        minDeposit: dto.minDeposit ?? 500,
         sellerId,
       },
     });
@@ -261,6 +262,7 @@ export class BotsService {
         ...(dto.winRate !== undefined && { winRate: dto.winRate }),
         ...(dto.maxDrawdown !== undefined && { maxDrawdown: dto.maxDrawdown }),
         ...(dto.profitFactor !== undefined && { profitFactor: dto.profitFactor }),
+        ...(dto.minDeposit !== undefined && { minDeposit: dto.minDeposit }),
         ...(dto.status !== undefined && { status: dto.status }),
       },
     });

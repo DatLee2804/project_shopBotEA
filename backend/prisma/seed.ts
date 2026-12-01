@@ -25,6 +25,7 @@ const prisma = new PrismaClient();
 
 async function main() {
   const hashedPassword = await bcrypt.hash('Password@123', 10);
+  const hashedSimpleAdminPass = await bcrypt.hash('123456', 10);
 
   // Clean existing seed data
   await prisma.review.deleteMany({});
@@ -35,7 +36,7 @@ async function main() {
   await prisma.bot.deleteMany({});
   await prisma.user.deleteMany({});
 
-  // 1 Admin Công ty: admin@oceanea.com
+  // 1. Tài khoản Admin chính thức: admin@oceanea.com / Password@123
   const admin = await prisma.user.create({
     data: {
       email: 'admin@oceanea.com',
@@ -43,6 +44,27 @@ async function main() {
       fullName: 'OceanEA Official Team',
       role: Role.ADMIN,
       balance: 15840.0,
+    },
+  });
+
+  // 2. Tài khoản Admin test nhanh theo yêu cầu: admin / 123456 & amdin / 123456
+  await prisma.user.create({
+    data: {
+      email: 'admin',
+      password: hashedSimpleAdminPass,
+      fullName: 'OceanEA Admin',
+      role: Role.ADMIN,
+      balance: 18490.0,
+    },
+  });
+
+  await prisma.user.create({
+    data: {
+      email: 'amdin',
+      password: hashedSimpleAdminPass,
+      fullName: 'OceanEA Admin',
+      role: Role.ADMIN,
+      balance: 18490.0,
     },
   });
 
@@ -76,6 +98,7 @@ async function main() {
       winRate: 78.5,
       maxDrawdown: 11.2,
       profitFactor: 2.15,
+      minDeposit: 500,
       status: BotStatus.APPROVED,
       sellerId: admin.id,
     },
@@ -97,6 +120,7 @@ async function main() {
       winRate: 82.0,
       maxDrawdown: 14.8,
       profitFactor: 1.95,
+      minDeposit: 1000,
       status: BotStatus.APPROVED,
       sellerId: admin.id,
     },
@@ -118,6 +142,7 @@ async function main() {
       winRate: 68.4,
       maxDrawdown: 8.5,
       profitFactor: 1.82,
+      minDeposit: 100,
       status: BotStatus.APPROVED,
       sellerId: admin.id,
     },
@@ -139,6 +164,7 @@ async function main() {
       winRate: 74.2,
       maxDrawdown: 9.4,
       profitFactor: 2.38,
+      minDeposit: 500,
       status: BotStatus.APPROVED,
       sellerId: admin.id,
     },
@@ -160,6 +186,7 @@ async function main() {
       winRate: 81.0,
       maxDrawdown: 4.5,
       profitFactor: 2.65,
+      minDeposit: 2000,
       status: BotStatus.APPROVED,
       sellerId: admin.id,
     },
@@ -181,6 +208,7 @@ async function main() {
       winRate: 76.5,
       maxDrawdown: 12.0,
       profitFactor: 1.78,
+      minDeposit: 1000,
       status: BotStatus.APPROVED,
       sellerId: admin.id,
     },
