@@ -23,6 +23,7 @@ import {
   CheckCircle2,
   BellRing,
   Users,
+  ArrowRight,
 } from 'lucide-react';
 
 interface HomePageProps {
@@ -263,56 +264,77 @@ export default async function HomePage({ searchParams }: HomePageProps) {
               Cấp mã License kích hoạt tức thì.
             </p>
 
-            {/* Quick 3-Section Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 mb-7">
+            {/* Quick 3-Section Highlight Cards: Bot EA • Indicator • Signal */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
               <a
                 href="#bots-section"
-                className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-white/90 hover:bg-white border border-ocean-200 shadow-sm hover:shadow-md transition-all group"
+                className="relative overflow-hidden flex items-center justify-between gap-3 p-5 rounded-2xl bg-gradient-to-br from-ocean-600 via-sky-600 to-ocean-800 text-white shadow-lg shadow-ocean-600/25 hover:shadow-xl hover:shadow-ocean-600/35 hover:-translate-y-1 transition-all duration-300 group"
               >
-                <div className="w-11 h-11 rounded-xl bg-ocean-600 text-white flex items-center justify-center flex-shrink-0 shadow-sm group-hover:scale-105 transition-transform">
-                  <BotIcon className="w-5 h-5" />
+                <div className="absolute -right-6 -top-6 w-24 h-24 rounded-full bg-white/10 blur-xl pointer-events-none" />
+                <div className="flex items-center gap-3.5 relative z-10">
+                  <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md border border-white/25 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
+                    <BotIcon className="w-6 h-6 text-white" />
+                  </div>
+                  <div>
+                    <p className="text-xl font-black tracking-tight leading-none">Bot EA</p>
+                    <p className="text-xs text-sky-100 font-medium mt-1.5">
+                      Giao dịch tự động 24/5
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-sm font-extrabold text-slate-900 group-hover:text-ocean-600 transition-colors">
-                    Dòng 1: Bot EA Tự động
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    Tự động vào/thoát lệnh, mã License <code className="font-mono text-ocean-700">EA-...</code>
-                  </p>
+                <div className="relative z-10 flex flex-col items-end gap-1.5 flex-shrink-0">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/20 backdrop-blur-sm">
+                    {bots.length} EA
+                  </span>
+                  <ArrowRight className="w-4 h-4 text-sky-100 group-hover:translate-x-1 transition-transform" />
                 </div>
               </a>
 
               <a
                 href="#indicators-section"
-                className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-white/90 hover:bg-white border border-indigo-200 shadow-sm hover:shadow-md transition-all group"
+                className="relative overflow-hidden flex items-center justify-between gap-3 p-5 rounded-2xl bg-gradient-to-br from-indigo-600 via-violet-600 to-indigo-800 text-white shadow-lg shadow-indigo-600/25 hover:shadow-xl hover:shadow-indigo-600/35 hover:-translate-y-1 transition-all duration-300 group"
               >
-                <div className="w-11 h-11 rounded-xl bg-indigo-600 text-white flex items-center justify-center flex-shrink-0 shadow-sm group-hover:scale-105 transition-transform">
-                  <Activity className="w-5 h-5" />
+                <div className="absolute -right-6 -top-6 w-24 h-24 rounded-full bg-white/10 blur-xl pointer-events-none" />
+                <div className="flex items-center gap-3.5 relative z-10">
+                  <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md border border-white/25 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
+                    <Activity className="w-6 h-6 text-white" />
+                  </div>
+                  <div>
+                    <p className="text-xl font-black tracking-tight leading-none">Indicator</p>
+                    <p className="text-xs text-indigo-100 font-medium mt-1.5">
+                      Tín hiệu Non-Repaint
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-sm font-extrabold text-slate-900 group-hover:text-indigo-600 transition-colors">
-                    Dòng 2: Indicator Kỹ thuật
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    SMC, Volume, Non-Repaint, mã License <code className="font-mono text-indigo-700">IND-...</code>
-                  </p>
+                <div className="relative z-10 flex flex-col items-end gap-1.5 flex-shrink-0">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/20 backdrop-blur-sm">
+                    {indicators.length} Chỉ báo
+                  </span>
+                  <ArrowRight className="w-4 h-4 text-indigo-100 group-hover:translate-x-1 transition-transform" />
                 </div>
               </a>
 
               <a
                 href="#signals-section"
-                className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-white/90 hover:bg-white border border-emerald-200 shadow-sm hover:shadow-md transition-all group"
+                className="relative overflow-hidden flex items-center justify-between gap-3 p-5 rounded-2xl bg-gradient-to-br from-emerald-600 via-teal-600 to-emerald-800 text-white shadow-lg shadow-emerald-600/25 hover:shadow-xl hover:shadow-emerald-600/35 hover:-translate-y-1 transition-all duration-300 group"
               >
-                <div className="w-11 h-11 rounded-xl bg-emerald-600 text-white flex items-center justify-center flex-shrink-0 shadow-sm group-hover:scale-105 transition-transform">
-                  <Radio className="w-5 h-5" />
+                <div className="absolute -right-6 -top-6 w-24 h-24 rounded-full bg-white/10 blur-xl pointer-events-none" />
+                <div className="flex items-center gap-3.5 relative z-10">
+                  <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md border border-white/25 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
+                    <Radio className="w-6 h-6 text-white" />
+                  </div>
+                  <div>
+                    <p className="text-xl font-black tracking-tight leading-none">Signal</p>
+                    <p className="text-xs text-emerald-100 font-medium mt-1.5">
+                      Copy tài khoản Live
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-sm font-extrabold text-slate-900 group-hover:text-emerald-600 transition-colors">
-                    Dòng 3: Signal Copy Trade
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    Sao chép tài khoản Live, mã License <code className="font-mono text-emerald-700">SIG-...</code>
-                  </p>
+                <div className="relative z-10 flex flex-col items-end gap-1.5 flex-shrink-0">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/20 backdrop-blur-sm">
+                    {signals.length} Live
+                  </span>
+                  <ArrowRight className="w-4 h-4 text-emerald-100 group-hover:translate-x-1 transition-transform" />
                 </div>
               </a>
             </div>
