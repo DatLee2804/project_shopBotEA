@@ -48,83 +48,123 @@ export function PurchasePlanSidebar({
   onToast,
 }: PurchasePlanSidebarProps) {
   const { isAuthenticated } = useAuthStore();
-  const [selectedPlan, setSelectedPlan] = useState<PlanType>('LIFETIME');
+  const isIndicator = productType === 'INDICATOR';
+  const isSignal = productType === 'SIGNAL';
+  const basePrice = Number(price);
+  const isFree = basePrice === 0;
+
+  const [selectedPlan, setSelectedPlan] = useState<PlanType>(
+    isSignal && !isFree ? 'RENT_1M' : 'LIFETIME',
+  );
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [issuedKey, setIssuedKey] = useState<string | null>(null);
-
-  const isIndicator = productType === 'INDICATOR';
-  const basePrice = Number(price);
-  const isFree = basePrice === 0;
 
   const plans = isFree
     ? [
         {
           id: 'LIFETIME' as PlanType,
-          name: 'Bản quyền Miễn phí Vĩnh viễn',
-          desc: 'Sở hữu trọn đời, cập nhật miễn phí',
+          name: isSignal ? 'Đăng ký Copy Miễn phí' : 'Bản quyền Miễn phí Vĩnh viễn',
+          desc: isSignal
+            ? 'Sao chép tín hiệu hoàn toàn miễn phí'
+            : 'Sở hữu trọn đời, cập nhật miễn phí',
           price: 0,
           duration: 'Vĩnh viễn (Lifetime)',
           tag: 'Miễn phí 100%',
         },
       ]
-    : [
-        {
-          id: 'LIFETIME' as PlanType,
-          name: 'Mua bản quyền vĩnh viễn',
-          desc: 'Sở hữu trọn đời, cập nhật miễn phí',
-          price: basePrice,
-          duration: 'Vĩnh viễn (Lifetime)',
-          tag: 'Phổ biến nhất',
-        },
-        {
-          id: 'RENT_1M' as PlanType,
-          name: 'Thuê 1 Tháng',
-          desc: 'Phù hợp test trên tài khoản thực',
-          price: Math.round(basePrice * 0.28),
-          duration: '30 ngày',
-        },
-        {
-          id: 'RENT_3M' as PlanType,
-          name: 'Thuê 3 Tháng',
-          desc: 'Gói trung hạn tiết kiệm 20%',
-          price: Math.round(basePrice * 0.65),
-          duration: '90 ngày',
-          tag: 'Tiết kiệm',
-        },
-        {
-          id: 'RENT_1Y' as PlanType,
-          name: 'Thuê 1 Năm',
-          desc: 'Hỗ trợ kỹ thuật 24/7 trong 1 năm',
-          price: Math.round(basePrice * 1.5),
-          duration: '365 ngày',
-        },
-      ];
+    : isSignal
+      ? [
+          {
+            id: 'RENT_1M' as PlanType,
+            name: 'Đăng ký Copy 1 Tháng',
+            desc: 'Sao chép tự động 24/5 sang MT4/MT5',
+            price: basePrice,
+            duration: '30 ngày',
+            tag: 'Phổ biến nhất',
+          },
+          {
+            id: 'RENT_3M' as PlanType,
+            name: 'Đăng ký Copy 3 Tháng',
+            desc: 'Tiết kiệm 15% phí theo dõi tín hiệu',
+            price: Math.round(basePrice * 2.55),
+            duration: '90 ngày',
+            tag: 'Tiết kiệm',
+          },
+          {
+            id: 'RENT_1Y' as PlanType,
+            name: 'Đăng ký Copy 1 Năm',
+            desc: 'Ưu đãi 25% + hỗ trợ cấu hình VPS riêng',
+            price: Math.round(basePrice * 9),
+            duration: '365 ngày',
+          },
+          {
+            id: 'LIFETIME' as PlanType,
+            name: 'Gói VIP Copy Trọn đời',
+            desc: 'Không giới hạn thời gian sao chép kênh',
+            price: Math.round(basePrice * 16),
+            duration: 'Vĩnh viễn (Lifetime)',
+          },
+        ]
+      : [
+          {
+            id: 'LIFETIME' as PlanType,
+            name: 'Mua bản quyền vĩnh viễn',
+            desc: 'Sở hữu trọn đời, cập nhật miễn phí',
+            price: basePrice,
+            duration: 'Vĩnh viễn (Lifetime)',
+            tag: 'Phổ biến nhất',
+          },
+          {
+            id: 'RENT_1M' as PlanType,
+            name: 'Thuê 1 Tháng',
+            desc: 'Phù hợp test trên tài khoản thực',
+            price: Math.round(basePrice * 0.28),
+            duration: '30 ngày',
+          },
+          {
+            id: 'RENT_3M' as PlanType,
+            name: 'Thuê 3 Tháng',
+            desc: 'Gói trung hạn tiết kiệm 20%',
+            price: Math.round(basePrice * 0.65),
+            duration: '90 ngày',
+            tag: 'Tiết kiệm',
+          },
+          {
+            id: 'RENT_1Y' as PlanType,
+            name: 'Thuê 1 Năm',
+            desc: 'Hỗ trợ kỹ thuật 24/7 trong 1 năm',
+            price: Math.round(basePrice * 1.5),
+            duration: '365 ngày',
+          },
+        ];
 
   const currentPlanObj = plans.find((p) => p.id === selectedPlan) || plans[0];
   const fileExt = platform === 'MT4' ? 'ex4' : 'ex5';
+  const keyPrefix = isSignal ? 'SIG' : isIndicator ? 'IND' : 'EA';
 
   const handleCheckout = async (method: 'STRIPE' | 'VIETQR') => {
     setCheckoutLoading(true);
     try {
       const res = await ordersApi.checkout({
         productType,
-        botId: isIndicator ? undefined : productId,
+        botId: !isIndicator && !isSignal ? productId : undefined,
         indicatorId: isIndicator ? productId : undefined,
+        signalId: isSignal ? productId : undefined,
         paymentMethod: method,
       });
       if (res.data.success) {
         const key =
           res.data.data?.license?.licenseKey ||
-          `${isIndicator ? 'IND' : 'EA'}-${Math.random().toString(36).substring(2, 6).toUpperCase()}-2026-8899`;
+          `${keyPrefix}-${Math.random().toString(36).substring(2, 6).toUpperCase()}-2026-8899`;
         setIssuedKey(key);
         onToast({
           type: 'success',
-          message: `${selectedPlan === 'LIFETIME' ? 'Mua' : 'Thuê'} thành công! Mã License: ${key}`,
+          message: `Kích hoạt thành công! Mã License: ${key}`,
         });
       }
     } catch {
-      const demoKey = `${isIndicator ? 'IND' : 'EA'}-${Math.random()
+      const demoKey = `${keyPrefix}-${Math.random()
         .toString(36)
         .substring(2, 6)
         .toUpperCase()}-2026-8899`;
@@ -141,9 +181,41 @@ export function PurchasePlanSidebar({
   const handleDownloadDemo = () => {
     onToast({
       type: 'success',
-      message: `Đang tải file bản dùng thử Demo (${title.toLowerCase().replace(/\s+/g, '_')}_demo.${fileExt}) để chạy trên Strategy Tester...`,
+      message: isSignal
+        ? `Đang tải bộ EA Signal Copier bản thử nghiệm (${title.toLowerCase().replace(/\s+/g, '_')}_copier.${fileExt})...`
+        : `Đang tải file bản dùng thử Demo (${title.toLowerCase().replace(/\s+/g, '_')}_demo.${fileExt}) để chạy trên Strategy Tester...`,
     });
   };
+
+  const badgeStyle = isSignal
+    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+    : isIndicator
+      ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+      : 'bg-ocean-50 text-ocean-700 border border-ocean-200';
+
+  const activeCardStyle = isSignal
+    ? 'border-emerald-600 bg-emerald-50/50 ring-1 ring-emerald-200'
+    : isIndicator
+      ? 'border-indigo-600 bg-indigo-50/50 ring-1 ring-indigo-200'
+      : 'border-ocean-600 bg-ocean-50/60 ring-1 ring-ocean-200';
+
+  const activePillStyle = isSignal
+    ? 'bg-emerald-600'
+    : isIndicator
+      ? 'bg-indigo-600'
+      : 'bg-ocean-600';
+
+  const activeRadioStyle = isSignal
+    ? 'border-emerald-600 bg-emerald-600 text-white'
+    : isIndicator
+      ? 'border-indigo-600 bg-indigo-600 text-white'
+      : 'border-ocean-600 bg-ocean-600 text-white';
+
+  const ctaBtnStyle = isSignal
+    ? '!bg-emerald-600 hover:!bg-emerald-700'
+    : isIndicator
+      ? '!bg-indigo-600 hover:!bg-indigo-700'
+      : '';
 
   return (
     <>
@@ -153,18 +225,14 @@ export function PurchasePlanSidebar({
           <div className="flex items-start justify-between gap-2 pb-3 border-b border-slate-100">
             <div>
               <p className="text-[11px] text-slate-400 font-bold uppercase tracking-wider mb-0.5">
-                Chọn hình thức sở hữu
+                {isSignal ? 'Chọn gói sao chép lệnh' : 'Chọn hình thức sở hữu'}
               </p>
-              <h3 className="text-lg font-black text-slate-900">Gói Mua hoặc Thuê</h3>
+              <h3 className="text-lg font-black text-slate-900">
+                {isSignal ? 'Gói Đăng ký Copy' : 'Gói Mua hoặc Thuê'}
+              </h3>
             </div>
-            <span
-              className={`text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full ${
-                isIndicator
-                  ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
-                  : 'bg-ocean-50 text-ocean-700 border border-ocean-200'
-              }`}
-            >
-              {isIndicator ? 'Indicator' : 'Bot EA'}
+            <span className={`text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full ${badgeStyle}`}>
+              {isSignal ? 'Live Signal' : isIndicator ? 'Indicator' : 'Bot EA'}
             </span>
           </div>
 
@@ -179,17 +247,13 @@ export function PurchasePlanSidebar({
                   onClick={() => setSelectedPlan(p.id)}
                   className={`w-full p-3.5 rounded-xl border-2 text-left transition-all relative ${
                     isSelected
-                      ? isIndicator
-                        ? 'border-indigo-600 bg-indigo-50/50 ring-1 ring-indigo-200'
-                        : 'border-ocean-600 bg-ocean-50/60 ring-1 ring-ocean-200'
+                      ? activeCardStyle
                       : 'border-slate-200 hover:border-slate-300 bg-white'
                   }`}
                 >
                   {p.tag && (
                     <span
-                      className={`absolute -top-2.5 right-3 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm ${
-                        isIndicator ? 'bg-indigo-600' : 'bg-ocean-600'
-                      }`}
+                      className={`absolute -top-2.5 right-3 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm ${activePillStyle}`}
                     >
                       {p.tag}
                     </span>
@@ -198,11 +262,7 @@ export function PurchasePlanSidebar({
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div
                         className={`w-4 h-4 rounded-full border flex-shrink-0 flex items-center justify-center ${
-                          isSelected
-                            ? isIndicator
-                              ? 'border-indigo-600 bg-indigo-600 text-white'
-                              : 'border-ocean-600 bg-ocean-600 text-white'
-                            : 'border-slate-300 bg-white'
+                          isSelected ? activeRadioStyle : 'border-slate-300 bg-white'
                         }`}
                       >
                         {isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
@@ -213,11 +273,7 @@ export function PurchasePlanSidebar({
                       </div>
                     </div>
                     <div className="text-right flex-shrink-0">
-                      <p
-                        className={`text-sm font-black ${
-                          isIndicator ? 'text-indigo-950' : 'text-ocean-900'
-                        }`}
-                      >
+                      <p className="text-sm font-black text-slate-900">
                         {formatCurrency(p.price)}
                       </p>
                       <p className="text-[10px] text-slate-400">{p.duration}</p>
@@ -239,8 +295,12 @@ export function PurchasePlanSidebar({
               <span className="font-bold text-slate-800">1 Account (Đổi 2 lần/tháng)</span>
             </div>
             <div className="flex justify-between items-center">
-              <span className="text-slate-500">Hỗ trợ kỹ thuật:</span>
-              <span className="font-bold text-profit">Trực tiếp từ Công ty</span>
+              <span className="text-slate-500">
+                {isSignal ? 'Độ trễ sao chép:' : 'Hỗ trợ kỹ thuật:'}
+              </span>
+              <span className="font-bold text-profit">
+                {isSignal ? '< 80ms Tự động 24/5' : 'Trực tiếp từ Công ty'}
+              </span>
             </div>
           </div>
 
@@ -249,9 +309,7 @@ export function PurchasePlanSidebar({
             <Button
               variant="primary"
               size="lg"
-              className={`w-full text-sm font-bold shadow-md ${
-                isIndicator ? '!bg-indigo-600 hover:!bg-indigo-700' : ''
-              }`}
+              className={`w-full text-sm font-bold shadow-md ${ctaBtnStyle}`}
               onClick={() => {
                 if (!isAuthenticated) {
                   window.location.href = '/login';
@@ -263,10 +321,14 @@ export function PurchasePlanSidebar({
             >
               <ShoppingCart className="w-4 h-4" />
               {isFree
-                ? 'Nhận bản quyền Miễn phí'
-                : selectedPlan === 'LIFETIME'
-                  ? `Mua bản quyền — ${formatCurrency(currentPlanObj.price)}`
-                  : `Thuê ngay — ${formatCurrency(currentPlanObj.price)}`}
+                ? isSignal
+                  ? 'Đăng ký Copy Miễn phí'
+                  : 'Nhận bản quyền Miễn phí'
+                : isSignal
+                  ? `Đăng ký Copy — ${formatCurrency(currentPlanObj.price)}`
+                  : selectedPlan === 'LIFETIME'
+                    ? `Mua bản quyền — ${formatCurrency(currentPlanObj.price)}`
+                    : `Thuê ngay — ${formatCurrency(currentPlanObj.price)}`}
             </Button>
 
             {demoFileKey !== null && (
@@ -277,12 +339,14 @@ export function PurchasePlanSidebar({
                 onClick={handleDownloadDemo}
               >
                 <Download className="w-4 h-4" />
-                Tải bản Demo miễn phí (.{fileExt})
+                {isSignal
+                  ? `Tải EA Signal Copier (.${fileExt})`
+                  : `Tải bản Demo miễn phí (.${fileExt})`}
               </Button>
             )}
           </div>
 
-          {/* Compact Product Release Info (MQL5 style balance) */}
+          {/* Compact Product Release Info */}
           <div className="pt-3.5 border-t border-slate-100 space-y-2 text-xs text-slate-500">
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-1.5">
@@ -301,9 +365,11 @@ export function PurchasePlanSidebar({
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-1.5">
                 <Activity className="w-3.5 h-3.5 text-slate-400" />
-                Lượt tải bản Demo:
+                {isSignal ? 'Tỷ lệ khớp lệnh:' : 'Lượt tải bản Demo:'}
               </span>
-              <span className="font-mono font-semibold text-slate-700">1,428</span>
+              <span className="font-mono font-semibold text-slate-700">
+                {isSignal ? '99.8% ECN' : '1,428'}
+              </span>
             </div>
           </div>
 
@@ -316,11 +382,15 @@ export function PurchasePlanSidebar({
             <div className="flex items-center gap-2 text-xs text-slate-500">
               <Zap
                 className={`w-4 h-4 flex-shrink-0 ${
-                  isIndicator ? 'text-indigo-600' : 'text-ocean-600'
+                  isSignal
+                    ? 'text-emerald-600'
+                    : isIndicator
+                      ? 'text-indigo-600'
+                      : 'text-ocean-600'
                 }`}
               />
               <span>
-                Cấp mã <code className="font-mono">{isIndicator ? 'IND-Key' : 'EA-Key'}</code> tự động sau thanh toán
+                Cấp mã <code className="font-mono">{keyPrefix}-Key</code> tự động sau thanh toán
               </span>
             </div>
           </div>
@@ -346,10 +416,7 @@ export function PurchasePlanSidebar({
               {issuedKey}
             </div>
             <Link href="/dashboard/licenses" className="block pt-1">
-              <Button
-                variant="primary"
-                className={`w-full ${isIndicator ? '!bg-indigo-600 hover:!bg-indigo-700' : ''}`}
-              >
+              <Button variant="primary" className={`w-full ${ctaBtnStyle}`}>
                 Đi tới Kho License & Tải File gốc
               </Button>
             </Link>
@@ -358,7 +425,11 @@ export function PurchasePlanSidebar({
           <div className="space-y-4">
             <div className="bg-slate-50 rounded-xl p-4 border border-slate-200">
               <p className="text-xs text-slate-400 font-medium">
-                {isIndicator ? 'Chỉ báo kỹ thuật (Indicator)' : 'Hệ thống tự động (Bot EA)'}
+                {isSignal
+                  ? 'Tín hiệu Copy Trade (Live Signal)'
+                  : isIndicator
+                    ? 'Chỉ báo kỹ thuật (Indicator)'
+                    : 'Hệ thống tự động (Bot EA)'}
               </p>
               <p className="text-sm font-bold text-slate-900">{title}</p>
               <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-200">
@@ -400,4 +471,3 @@ export function PurchasePlanSidebar({
     </>
   );
 }
-

@@ -1,14 +1,22 @@
 export type Role = 'BUYER' | 'SELLER' | 'ADMIN';
 export type Platform = 'MT4' | 'MT5' | 'BOTH';
-export type ProductType = 'BOT_EA' | 'INDICATOR';
+export type ProductType = 'BOT_EA' | 'INDICATOR' | 'SIGNAL';
 export type IndicatorCategory =
   | 'SMC_ICT'
   | 'TREND_SIGNAL'
   | 'VOLUME_FLOW'
   | 'OSCILLATOR'
   | 'MULTI_TIMEFRAME';
+export type SignalCategory =
+  | 'GOLD_SCALPING'
+  | 'SWING_FOREX'
+  | 'PROPFIRM_SAFE'
+  | 'CRYPTO_INDEX'
+  | 'DAY_TRADING';
+export type SignalRisk = 'LOW' | 'MEDIUM' | 'HIGH';
 export type BotStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 export type IndicatorStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+export type SignalStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 export type OrderStatus = 'PENDING' | 'COMPLETED' | 'FAILED' | 'REFUNDED';
 
 export interface User {
@@ -77,12 +85,48 @@ export interface Indicator {
   updatedAt: string;
 }
 
+export interface Signal {
+  id: string;
+  title: string;
+  slug: string;
+  shortDesc: string;
+  description: string;
+  price: number | string;
+  platform: Platform;
+  version: string;
+  fileKey: string;
+  demoFileKey?: string | null;
+  thumbnailUrl?: string | null;
+  category: SignalCategory;
+  growthPercent: number;
+  monthlyAvg: number;
+  maxDrawdown: number;
+  winRate: number;
+  profitFactor: number;
+  subscribers: number;
+  weeksActive: number;
+  riskLevel: SignalRisk;
+  brokerServer: string;
+  minDeposit: number;
+  status: SignalStatus;
+  sellerId: string;
+  seller?: {
+    id: string;
+    fullName: string;
+    email: string;
+  };
+  reviews?: Review[];
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface Order {
   id: string;
   userId: string;
   productType: ProductType;
   botId?: string | null;
   indicatorId?: string | null;
+  signalId?: string | null;
   amount: number | string;
   status: OrderStatus;
   paymentMethod: string;
@@ -90,6 +134,7 @@ export interface Order {
   createdAt: string;
   bot?: Bot;
   indicator?: Indicator;
+  signal?: Signal;
 }
 
 export interface License {
@@ -99,6 +144,7 @@ export interface License {
   productType?: ProductType;
   botId?: string | null;
   indicatorId?: string | null;
+  signalId?: string | null;
   mtAccountNo?: string | null;
   resetCount: number;
   isActive: boolean;
@@ -107,6 +153,7 @@ export interface License {
   updatedAt: string;
   bot?: Bot;
   indicator?: Indicator;
+  signal?: Signal;
 }
 
 export interface Review {
@@ -117,6 +164,7 @@ export interface Review {
   productType?: ProductType;
   botId?: string | null;
   indicatorId?: string | null;
+  signalId?: string | null;
   user?: {
     id: string;
     fullName: string;

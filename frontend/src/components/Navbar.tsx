@@ -14,6 +14,7 @@ import {
   ChevronDown,
   Bot as BotIcon,
   Activity,
+  Radio,
 } from 'lucide-react';
 
 export function Navbar() {
@@ -70,7 +71,7 @@ export function Navbar() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Tìm kiếm Bot EA, Indicator SMC, Volume, XAUUSD..."
+            placeholder="Tìm kiếm Bot EA, Indicator, Signal XAUUSD..."
             className="w-full pl-9 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-full focus:bg-white focus:outline-none focus:ring-2 focus:ring-ocean-600 focus:border-transparent transition-all"
           />
         </form>
@@ -91,6 +92,14 @@ export function Navbar() {
           >
             <Activity className="w-4 h-4 text-indigo-600" />
             <span className="hidden sm:inline">Indicators</span>
+          </Link>
+
+          <Link
+            href="/#signals-section"
+            className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-700 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors"
+          >
+            <Radio className="w-4 h-4 text-emerald-600" />
+            <span className="hidden sm:inline">Signals</span>
           </Link>
 
           {mounted && isAuthenticated ? (

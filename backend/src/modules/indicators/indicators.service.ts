@@ -4,7 +4,7 @@ import { CreateIndicatorDto } from './dto/create-indicator.dto';
 import { UpdateIndicatorStatusDto } from './dto/update-indicator-status.dto';
 import { QueryIndicatorsDto } from './dto/query-indicators.dto';
 import slugify from 'slugify';
-import { Prisma, Platform } from '@prisma/client';
+import { Prisma, Platform, IndicatorStatus } from '@prisma/client';
 
 @Injectable()
 export class IndicatorsService {
@@ -90,6 +90,34 @@ export class IndicatorsService {
         total,
       },
     };
+  }
+
+  async findById(id: string) {
+    const indicator = await this.prisma.indicator.findUnique({
+      where: { id },
+      include: {
+        seller: {
+          select: { id: true, fullName: true, email: true },
+        },
+        reviews: {
+          include: {
+            user: {
+              select: { id: true, fullName: true },
+            },
+          },
+          orderBy: { createdAt: 'desc' },
+        },
+      },
+    });
+
+    if (!indicator) {
+      throw new HttpException(
+        { errorCode: 'IND_001', message: 'Không tìm thấy Chỉ báo (Indicator) yêu cầu' },
+        HttpStatus.NOT_FOUND,
+      );
+    }
+
+    return { success: true, data: indicator };
   }
 
   async findBySlug(slug: string) {
@@ -192,6 +220,73 @@ export class IndicatorsService {
     });
 
     return { success: true, data: updated };
+  }
+
+  async update(
+    indicatorId: string,
+    dto: Partial<CreateIndicatorDto> & { status?: IndicatorStatus },
+  ) {
+    const indicator = await this.prisma.indicator.findUnique({
+      where: { id: indicatorId },
+    });
+
+    if (!indicator) {
+      throw new HttpException(
+        { errorCode: 'IND_001', message: 'Không tìm thấy Indicator yêu cầu' },
+        HttpStatus.NOT_FOUND,
+      );
+    }
+
+    const updated = await this.prisma.indicator.update({
+      where: { id: indicatorId },
+      data: {
+        ...(dto.title !== undefined && { title: dto.title }),
+        ...(dto.shortDesc !== undefined && { shortDesc: dto.shortDesc }),
+        ...(dto.description !== undefined && { description: dto.description }),
+        ...(dto.price !== undefined && { price: dto.price }),
+        ...(dto.platform !== undefined && { platform: dto.platform }),
+        ...(dto.version !== undefined && { version: dto.version }),
+        ...(dto.fileKey !== undefined && { fileKey: dto.fileKey }),
+        ...(dto.demoFileKey !== undefined && { demoFileKey: dto.demoFileKey }),
+        ...(dto.thumbnailUrl !== undefined && { thumbnailUrl: dto.thumbnailUrl }),
+        ...(dto.category !== undefined && { category: dto.category }),
+        ...(dto.accuracyRate !== undefined && { accuracyRate: dto.accuracyRate }),
+        ...(dto.isNonRepaint !== undefined && { isNonRepaint: dto.isNonRepaint }),
+        ...(dto.hasAlert !== undefined && { hasAlert: dto.hasAlert }),
+        ...(dto.timeframes !== undefined && { timeframes: dto.timeframes }),
+        ...(dto.status !== undefined && { status: dto.status }),
+      },
+    });
+
+    return { success: true, data: updated };
+  }
+
+  async remove(indicatorId: string) {
+    const indicator = await this.prisma.indicator.findUnique({
+      where: { id: indicatorId },
+    });
+
+    if (!indicator) {
+      throw new HttpException(
+        { errorCode: 'IND_001', message: 'Không tìm thấy Indicator yêu cầu' },
+        HttpStatus.NOT_FOUND,
+      );
+    }
+
+    await this.prisma.$transaction([
+      this.prisma.review.deleteMany({ where: { indicatorId } }),
+      this.prisma.license.deleteMany({ where: { indicatorId } }),
+      this.prisma.order.deleteMany({ where: { indicatorId } }),
+      this.prisma.indicator.delete({ where: { id: indicatorId } }),
+    ]);
+
+    return {
+      success: true,
+      data: {
+        id: indicatorId,
+        message: 'Đã xóa Indicator thành công',
+      },
+    };
   }
 }
 

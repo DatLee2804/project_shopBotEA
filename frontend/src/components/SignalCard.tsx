@@ -1,0 +1,164 @@
+import React from 'react';
+import Link from 'next/link';
+import { Signal } from '@/types';
+import { Badge } from './ui/Badge';
+import { formatCurrency } from '@/lib/utils';
+import { SIGNAL_CATEGORY_LABELS, SIGNAL_RISK_LABELS } from '@/lib/fallback-data';
+import {
+  Radio,
+  Users,
+  TrendingUp,
+  ArrowRight,
+  Server,
+  ShieldCheck,
+  Clock,
+} from 'lucide-react';
+
+interface SignalCardProps {
+  signal: Signal;
+}
+
+export function SignalCard({ signal }: SignalCardProps) {
+  const categoryLabel = SIGNAL_CATEGORY_LABELS[signal.category] || signal.category;
+  const riskLabel = SIGNAL_RISK_LABELS[signal.riskLevel] || signal.riskLevel;
+
+  const riskBadgeClass =
+    signal.riskLevel === 'LOW'
+      ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+      : signal.riskLevel === 'MEDIUM'
+        ? 'text-amber-700 bg-amber-50 border-amber-200'
+        : 'text-rose-700 bg-rose-50 border-rose-200';
+
+  return (
+    <div className="group flex flex-col bg-white rounded-2xl border border-slate-200 hover:border-emerald-300 hover:shadow-xl transition-all duration-300 overflow-hidden">
+      {/* Thumbnail */}
+      <div className="relative h-44 w-full bg-gradient-to-tr from-emerald-950 via-slate-900 to-teal-900 overflow-hidden">
+        {signal.thumbnailUrl ? (
+          <img
+            src={signal.thumbnailUrl}
+            alt={signal.title}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-90"
+          />
+        ) : (
+          <div className="w-full h-full flex flex-col items-center justify-center text-emerald-300/60">
+            <Radio className="w-12 h-12 stroke-[1.5]" />
+            <span className="text-xs font-semibold text-emerald-200 mt-1">OceanEA Live Signal</span>
+          </div>
+        )}
+
+        {/* Top Left Badges: Product Type + Platform + Weeks Live */}
+        <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
+          <span className="inline-flex items-center gap-1 bg-emerald-600/95 backdrop-blur-md text-white text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full shadow-sm">
+            <Radio className="w-3 h-3" />
+            Signal
+          </span>
+          <Badge platform={signal.platform} />
+          <span className="bg-black/60 backdrop-blur-md text-white text-[11px] font-mono px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+            <Clock className="w-2.5 h-2.5 text-emerald-300" />
+            {signal.weeksActive}w Live
+          </span>
+        </div>
+
+        {/* Free Tag or Subscribers Badge */}
+        {Number(signal.price) === 0 ? (
+          <div className="absolute top-3 right-3 bg-profit text-white text-xs font-bold px-2.5 py-0.5 rounded-full shadow-sm">
+            MIỄN PHÍ
+          </div>
+        ) : (
+          <div className="absolute bottom-3 right-3 inline-flex items-center gap-1 bg-slate-900/85 backdrop-blur-md text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full shadow-sm border border-white/15">
+            <Users className="w-3 h-3 text-emerald-400" />
+            {signal.subscribers} người copy
+          </div>
+        )}
+      </div>
+
+      {/* Content */}
+      <div className="flex-1 p-5 flex flex-col justify-between">
+        <div>
+          {/* Category & Risk Pill */}
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-100 px-2.5 py-0.5 rounded-full">
+              <TrendingUp className="w-3 h-3 text-emerald-600" />
+              {categoryLabel}
+            </span>
+
+            <span className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${riskBadgeClass}`}>
+              {riskLabel}
+            </span>
+          </div>
+
+          {/* Title */}
+          <Link href={`/signals/${signal.slug}`}>
+            <h3 className="text-base font-bold text-slate-900 group-hover:text-emerald-600 transition-colors line-clamp-1 mb-1">
+              {signal.title}
+            </h3>
+          </Link>
+
+          {/* Broker Server line */}
+          <p className="text-[11px] text-slate-400 font-medium flex items-center gap-1 mb-2">
+            <Server className="w-3 h-3 text-slate-400" />
+            Sàn gốc: <span className="font-mono text-slate-600">{signal.brokerServer}</span> • Vốn tối thiểu{' '}
+            <strong className="text-slate-700">${signal.minDeposit}</strong>
+          </p>
+
+          {/* Short description */}
+          <p className="text-xs text-slate-600 line-clamp-2 mb-4 leading-relaxed">
+            {signal.shortDesc}
+          </p>
+        </div>
+
+        <div>
+          {/* Signal Specific Live Metrics Box (Growth / Monthly / Max DD) */}
+          <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-emerald-50/50 border border-emerald-100/80 mb-4">
+            <div className="flex flex-col items-center justify-center text-center">
+              <span className="text-[10px] uppercase font-bold text-slate-400">Tăng trưởng</span>
+              <span className="text-xs font-extrabold text-profit mt-0.5">
+                +{signal.growthPercent}%
+              </span>
+            </div>
+
+            <div className="flex flex-col items-center justify-center text-center border-x border-emerald-100 px-1">
+              <span className="text-[10px] uppercase font-bold text-slate-400">TB/Tháng</span>
+              <span className="text-xs font-extrabold text-emerald-700 mt-0.5">
+                +{signal.monthlyAvg}%
+              </span>
+            </div>
+
+            <div className="flex flex-col items-center justify-center text-center px-1">
+              <span className="text-[10px] uppercase font-bold text-slate-400">Max DD</span>
+              <span className="text-xs font-extrabold text-drawdown mt-0.5">
+                {signal.maxDrawdown}%
+              </span>
+            </div>
+          </div>
+
+          {/* Price & CTA */}
+          <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+            <div>
+              <span className="text-[10px] text-slate-400 font-medium flex items-center gap-1">
+                <ShieldCheck className="w-3 h-3 text-emerald-500" />
+                {Number(signal.price) === 0 ? 'Copy miễn phí' : 'Phí đăng ký Copy'}
+              </span>
+              <div className="flex items-baseline gap-1">
+                <span className="text-base font-black text-slate-900">
+                  {formatCurrency(signal.price)}
+                </span>
+                {Number(signal.price) > 0 && (
+                  <span className="text-[11px] text-slate-400 font-medium">/tháng</span>
+                )}
+              </div>
+            </div>
+
+            <Link
+              href={`/signals/${signal.slug}`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white text-xs font-semibold transition-all duration-200 shadow-sm"
+            >
+              Chi tiết
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

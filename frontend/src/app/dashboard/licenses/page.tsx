@@ -1,10 +1,10 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { License, Bot, Indicator } from '@/types';
+import { License, Bot, Indicator, Signal } from '@/types';
 import { licensesApi, ordersApi } from '@/lib/api-client';
 import { formatDate } from '@/lib/utils';
-import { fallbackBots, fallbackIndicators } from '@/lib/fallback-data';
+import { fallbackBots, fallbackIndicators, fallbackSignals } from '@/lib/fallback-data';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Toast } from '@/components/ui/Toast';
@@ -21,9 +21,10 @@ import {
   Loader2,
   Bot as BotIcon,
   Activity,
+  Radio,
 } from 'lucide-react';
 
-const demoLicenses: (License & { bot?: Bot; indicator?: Indicator })[] = [
+const demoLicenses: (License & { bot?: Bot; indicator?: Indicator; signal?: Signal })[] = [
   {
     id: 'lic1',
     licenseKey: 'EA-DEMO-2026-8888',
@@ -54,23 +55,25 @@ const demoLicenses: (License & { bot?: Bot; indicator?: Indicator })[] = [
   },
   {
     id: 'lic3',
-    licenseKey: 'EA-K8X2-M4PQ-9J7L',
+    licenseKey: 'SIG-DEMO-2026-7777',
     userId: 'u1',
-    productType: 'BOT_EA',
-    botId: '5',
-    mtAccountNo: null,
+    productType: 'SIGNAL',
+    signalId: 'sig-1',
+    mtAccountNo: '21008899',
     resetCount: 0,
     isActive: true,
-    expiresAt: '2027-06-30T23:59:59Z',
-    createdAt: '2026-11-05T00:00:00Z',
-    updatedAt: '2026-11-05T00:00:00Z',
-    bot: fallbackBots[4],
+    expiresAt: '2027-12-31T23:59:59Z',
+    createdAt: '2026-11-12T00:00:00Z',
+    updatedAt: '2026-11-12T00:00:00Z',
+    signal: fallbackSignals[0],
   },
 ];
 
 export default function LicensesPage() {
-  const [licenses, setLicenses] = useState<(License & { bot?: Bot; indicator?: Indicator })[]>([]);
-  const [filterType, setFilterType] = useState<'ALL' | 'BOT_EA' | 'INDICATOR'>('ALL');
+  const [licenses, setLicenses] = useState<
+    (License & { bot?: Bot; indicator?: Indicator; signal?: Signal })[]
+  >([]);
+  const [filterType, setFilterType] = useState<'ALL' | 'BOT_EA' | 'INDICATOR' | 'SIGNAL'>('ALL');
   const [loading, setLoading] = useState(true);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
@@ -146,7 +149,13 @@ export default function LicensesPage() {
   };
 
   const filteredLicenses = licenses.filter((l) => {
-    const resolvedType = l.productType || (l.indicatorId || l.indicator ? 'INDICATOR' : 'BOT_EA');
+    const resolvedType =
+      l.productType ||
+      (l.signalId || l.signal
+        ? 'SIGNAL'
+        : l.indicatorId || l.indicator
+          ? 'INDICATOR'
+          : 'BOT_EA');
     if (filterType === 'ALL') return true;
     return resolvedType === filterType;
   });
@@ -174,14 +183,17 @@ export default function LicensesPage() {
             <KeyRound className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-xl font-black text-slate-900">Kho License Bot EA & Indicator</h1>
+            <h1 className="text-xl font-black text-slate-900">
+              Kho License Bot EA, Indicator & Signal
+            </h1>
             <p className="text-xs text-slate-500">
-              Quản lý mã kích hoạt riêng biệt cho từng Bot EA (<code className="font-mono">EA-...</code>) và Indicator (<code className="font-mono">IND-...</code>)
+              Quản lý mã kích hoạt riêng biệt: <code className="font-mono">EA-...</code>,{' '}
+              <code className="font-mono">IND-...</code> và <code className="font-mono">SIG-...</code>
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+        <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
           <button
             onClick={() => setFilterType('ALL')}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
@@ -206,6 +218,14 @@ export default function LicensesPage() {
           >
             Indicator
           </button>
+          <button
+            onClick={() => setFilterType('SIGNAL')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              filterType === 'SIGNAL' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600'
+            }`}
+          >
+            Signal
+          </button>
         </div>
       </div>
 
@@ -215,24 +235,35 @@ export default function LicensesPage() {
           <KeyRound className="w-12 h-12 text-slate-300 mx-auto mb-3" />
           <h3 className="text-lg font-bold text-slate-700 mb-1">Chưa có License nào trong mục này</h3>
           <p className="text-sm text-slate-500">
-            Mua hoặc thuê Bot EA / Indicator tại cửa hàng để được cấp License Key tự động.
+            Mua hoặc đăng ký Bot EA / Indicator / Signal tại cửa hàng để được cấp License Key tự động.
           </p>
         </div>
       ) : (
         <div className="space-y-4">
           {filteredLicenses.map((license) => {
+            const isSignal =
+              license.productType === 'SIGNAL' || Boolean(license.signal || license.signalId);
             const isIndicator =
-              license.productType === 'INDICATOR' || Boolean(license.indicator || license.indicatorId);
-            const productTitle = isIndicator
-              ? license.indicator?.title || 'Custom Indicator'
-              : license.bot?.title || 'Expert Advisor Bot';
-            const productPlatform = isIndicator
-              ? license.indicator?.platform
-              : license.bot?.platform;
-            const productVersion = isIndicator
-              ? license.indicator?.version
-              : license.bot?.version;
-            const targetProductId = (isIndicator ? license.indicatorId : license.botId) || '';
+              !isSignal &&
+              (license.productType === 'INDICATOR' || Boolean(license.indicator || license.indicatorId));
+
+            const productTitle = isSignal
+              ? license.signal?.title || 'Live Copy Signal'
+              : isIndicator
+                ? license.indicator?.title || 'Custom Indicator'
+                : license.bot?.title || 'Expert Advisor Bot';
+            const productPlatform = isSignal
+              ? license.signal?.platform
+              : isIndicator
+                ? license.indicator?.platform
+                : license.bot?.platform;
+            const productVersion = isSignal
+              ? license.signal?.version
+              : isIndicator
+                ? license.indicator?.version
+                : license.bot?.version;
+            const targetProductId =
+              (isSignal ? license.signalId : isIndicator ? license.indicatorId : license.botId) || '';
 
             return (
               <div
@@ -242,31 +273,43 @@ export default function LicensesPage() {
                 {/* Header */}
                 <div
                   className={`px-6 py-4 border-b border-slate-100 flex items-center justify-between flex-wrap gap-3 ${
-                    isIndicator
-                      ? 'bg-gradient-to-r from-indigo-50/60 to-white'
-                      : 'bg-gradient-to-r from-ocean-50/50 to-white'
+                    isSignal
+                      ? 'bg-gradient-to-r from-emerald-50/60 to-white'
+                      : isIndicator
+                        ? 'bg-gradient-to-r from-indigo-50/60 to-white'
+                        : 'bg-gradient-to-r from-ocean-50/50 to-white'
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div
                       className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${
-                        isIndicator
-                          ? 'bg-indigo-100 text-indigo-700'
-                          : 'bg-ocean-100 text-ocean-600'
+                        isSignal
+                          ? 'bg-emerald-100 text-emerald-700'
+                          : isIndicator
+                            ? 'bg-indigo-100 text-indigo-700'
+                            : 'bg-ocean-100 text-ocean-600'
                       }`}
                     >
-                      {isIndicator ? <Activity className="w-5 h-5" /> : <BotIcon className="w-5 h-5" />}
+                      {isSignal ? (
+                        <Radio className="w-5 h-5" />
+                      ) : isIndicator ? (
+                        <Activity className="w-5 h-5" />
+                      ) : (
+                        <BotIcon className="w-5 h-5" />
+                      )}
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span
-                          className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${
-                            isIndicator
-                              ? 'bg-indigo-600 text-white'
-                              : 'bg-ocean-600 text-white'
+                          className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full text-white ${
+                            isSignal
+                              ? 'bg-emerald-600'
+                              : isIndicator
+                                ? 'bg-indigo-600'
+                                : 'bg-ocean-600'
                           }`}
                         >
-                          {isIndicator ? 'Indicator' : 'Bot EA'}
+                          {isSignal ? 'Signal' : isIndicator ? 'Indicator' : 'Bot EA'}
                         </span>
                         <h3 className="text-sm font-bold text-slate-900 truncate">{productTitle}</h3>
                       </div>
@@ -305,7 +348,11 @@ export default function LicensesPage() {
                   <div className="flex items-center gap-3 bg-slate-50 rounded-xl p-3 border border-slate-200">
                     <div className="flex-1 min-w-0">
                       <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">
-                        {isIndicator ? 'Indicator License Key' : 'Bot EA License Key'}
+                        {isSignal
+                          ? 'Signal Copier License Key'
+                          : isIndicator
+                            ? 'Indicator License Key'
+                            : 'Bot EA License Key'}
                       </p>
                       <p className="text-sm font-mono font-bold text-slate-800 tracking-widest">
                         {license.licenseKey}
@@ -366,12 +413,20 @@ export default function LicensesPage() {
                     <Button
                       variant="primary"
                       size="sm"
-                      className={isIndicator ? '!bg-indigo-600 hover:!bg-indigo-700' : ''}
+                      className={
+                        isSignal
+                          ? '!bg-emerald-600 hover:!bg-emerald-700'
+                          : isIndicator
+                            ? '!bg-indigo-600 hover:!bg-indigo-700'
+                            : ''
+                      }
                       onClick={() => handleDownload(targetProductId)}
                       isLoading={downloadingId === targetProductId}
                     >
                       <Download className="w-3.5 h-3.5" />
-                      Tải file .{productPlatform === 'MT4' ? 'ex4' : 'ex5'}
+                      {isSignal
+                        ? `Tải EA Copier (.${productPlatform === 'MT4' ? 'ex4' : 'ex5'})`
+                        : `Tải file .${productPlatform === 'MT4' ? 'ex4' : 'ex5'}`}
                     </Button>
 
                     <Button
@@ -401,16 +456,16 @@ export default function LicensesPage() {
       <div className="bg-ocean-50 rounded-2xl border border-ocean-200 p-6">
         <h3 className="text-sm font-bold text-ocean-900 mb-2 flex items-center gap-2">
           <Shield className="w-4 h-4 text-ocean-600" />
-          Cấu trúc xác thực WebRequest cho Bot EA & Indicator
+          Cấu trúc xác thực WebRequest cho Bot EA, Indicator & Signal Copier
         </h3>
         <div className="text-xs text-ocean-800 space-y-1 font-mono bg-white/70 rounded-xl p-4 border border-ocean-200">
           <p className="text-ocean-600">
             POST {process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1'}/licenses/verify
           </p>
           <p>{'{'}</p>
-          <p className="pl-4">{'"licenseKey": "EA-XXXX-XXXX-XXXX hoặc IND-XXXX-XXXX-XXXX",'}</p>
+          <p className="pl-4">{'"licenseKey": "EA-... | IND-... | SIG-XXXX-XXXX-XXXX",'}</p>
           <p className="pl-4">{'"accountNumber": "21008899",'}</p>
-          <p className="pl-4">{'"botId": "uuid-cua-bot" // hoặc "indicatorId": "uuid-cua-indicator"'}</p>
+          <p className="pl-4">{'"botId" / "indicatorId" / "signalId": "uuid-san-pham"'}</p>
           <p>{'}'}</p>
         </div>
       </div>

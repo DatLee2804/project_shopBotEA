@@ -6,6 +6,75 @@ import { VerifyLicenseDto } from './dto/verify-license.dto';
 export class LicensesService {
   constructor(private prisma: PrismaService) {}
 
+  async findAll() {
+    const licenses = await this.prisma.license.findMany({
+      include: {
+        user: {
+          select: { id: true, fullName: true, email: true },
+        },
+        bot: {
+          select: { id: true, title: true, slug: true, platform: true, version: true },
+        },
+        indicator: {
+          select: { id: true, title: true, slug: true, platform: true, version: true },
+        },
+        signal: {
+          select: { id: true, title: true, slug: true, platform: true, version: true, category: true },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return { success: true, data: licenses };
+  }
+
+  async update(
+    licenseId: string,
+    dto: { isActive?: boolean; mtAccountNo?: string | null; resetCount?: number },
+  ) {
+    const license = await this.prisma.license.findUnique({
+      where: { id: licenseId },
+    });
+
+    if (!license) {
+      throw new HttpException(
+        { errorCode: 'LIC_001', message: 'Mã License Key không tồn tại' },
+        HttpStatus.NOT_FOUND,
+      );
+    }
+
+    const updated = await this.prisma.license.update({
+      where: { id: licenseId },
+      data: {
+        ...(dto.isActive !== undefined && { isActive: dto.isActive }),
+        ...(dto.mtAccountNo !== undefined && { mtAccountNo: dto.mtAccountNo }),
+        ...(dto.resetCount !== undefined && { resetCount: dto.resetCount }),
+      },
+    });
+
+    return { success: true, data: updated };
+  }
+
+  async remove(licenseId: string) {
+    const license = await this.prisma.license.findUnique({
+      where: { id: licenseId },
+    });
+
+    if (!license) {
+      throw new HttpException(
+        { errorCode: 'LIC_001', message: 'Mã License Key không tồn tại' },
+        HttpStatus.NOT_FOUND,
+      );
+    }
+
+    await this.prisma.license.delete({ where: { id: licenseId } });
+
+    return {
+      success: true,
+      data: { id: licenseId, message: 'Đã xóa License Key thành công' },
+    };
+  }
+
   async getMyLicenses(userId: string) {
     const licenses = await this.prisma.license.findMany({
       where: { userId },
@@ -27,6 +96,17 @@ export class LicensesService {
             platform: true,
             version: true,
             category: true,
+          },
+        },
+        signal: {
+          select: {
+            id: true,
+            title: true,
+            slug: true,
+            platform: true,
+            version: true,
+            category: true,
+            brokerServer: true,
           },
         },
       },
@@ -100,6 +180,13 @@ export class LicensesService {
             version: true,
           },
         },
+        signal: {
+          select: {
+            id: true,
+            title: true,
+            version: true,
+          },
+        },
       },
     });
 
@@ -138,6 +225,13 @@ export class LicensesService {
       );
     }
 
+    if (dto.signalId && license.signalId !== dto.signalId) {
+      throw new HttpException(
+        { errorCode: 'LIC_001', message: 'License Key không khớp với kênh Signal này' },
+        HttpStatus.NOT_FOUND,
+      );
+    }
+
     if (account) {
       if (license.mtAccountNo && license.mtAccountNo !== account) {
         throw new HttpException(
@@ -166,6 +260,7 @@ export class LicensesService {
         licenseKey: license.licenseKey,
         bot: license.bot,
         indicator: license.indicator,
+        signal: license.signal,
         mtAccountNo: license.mtAccountNo,
       },
     };

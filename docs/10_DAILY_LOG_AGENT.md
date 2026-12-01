@@ -40,3 +40,11 @@
   - Xử lý các query params `minWinRate`, `maxDrawdown`, `sort` trong `QueryBotsDto`.
   - Hoàn thiện xử lý WebRequest MQL4/MQL5 trong `VerifyLicenseDto` & `LicensesService`.
   - Cả `backend` (`npm run build`) và `frontend` (`npm run build`) đều build thành công tuyệt đối 0 lỗi.
+- **[2026-11-16 11:02]**: Nâng cấp hệ thống & Swagger UI CRUD:
+  - Phân tách bảng `Bot` và `Indicator` độc lập trong Prisma/PostgreSQL (`ea_marketplace`), seed dữ liệu thật thành công.
+  - Thiết kế lại trang chi tiết sản phẩm bố cục 4 Tab chuẩn MQL5 (`Overview`, `Reviews`, `Comments`, `What's new`).
+  - Tích hợp `@nestjs/swagger` tại `/api/docs` đầy đủ các API Create - Read - Update - Delete.
+- **[2026-12-01 10:58]**: Bổ sung dòng sản phẩm thứ 3 — **Signal (Tín hiệu Copy Trade)**:
+  - Thêm `enum SignalCategory`, `enum SignalRisk`, `enum SignalStatus`, `ProductType.SIGNAL` và bảng `model Signal` trong `schema.prisma` + 6 kênh Signal mẫu trong `seed.ts`.
+  - Tạo `SignalsModule` (`/api/v1/signals` đầy đủ CRUD & Swagger), hỗ trợ mua/đăng ký qua `OrdersService` và cấp/xác thực mã License `SIG-XXXX-XXXX-XXXX`.
+  - Tạo `SignalCard.tsx`, section `#signals-section` trên Trang chủ, trang chi tiết `/signals/[slug]` 4 Tab và tab `Quản lý Signal` trong Admin Dashboard.

@@ -5,6 +5,9 @@ import {
   Bot,
   Indicator,
   IndicatorCategory,
+  Signal,
+  SignalCategory,
+  SignalRisk,
   License,
   Order,
   ProductType,
@@ -152,6 +155,12 @@ export const botsApi = {
 
   updateStatus: (id: string, status: 'APPROVED' | 'REJECTED') =>
     apiClient.patch<ApiResponse<Bot>>(`/bots/${id}/status`, { status }),
+
+  updateBot: (id: string, data: Partial<Bot>) =>
+    apiClient.patch<ApiResponse<Bot>>(`/bots/${id}`, data),
+
+  deleteBot: (id: string) =>
+    apiClient.delete<ApiResponse<{ id: string; message: string }>>(`/bots/${id}`),
 };
 
 export const indicatorsApi = {
@@ -179,6 +188,45 @@ export const indicatorsApi = {
 
   updateStatus: (id: string, status: 'APPROVED' | 'REJECTED') =>
     apiClient.patch<ApiResponse<Indicator>>(`/indicators/${id}/status`, { status }),
+
+  updateIndicator: (id: string, data: Partial<Indicator>) =>
+    apiClient.patch<ApiResponse<Indicator>>(`/indicators/${id}`, data),
+
+  deleteIndicator: (id: string) =>
+    apiClient.delete<ApiResponse<{ id: string; message: string }>>(`/indicators/${id}`),
+};
+
+export const signalsApi = {
+  getSignals: (params?: {
+    search?: string;
+    platform?: string;
+    category?: SignalCategory | string;
+    riskLevel?: SignalRisk | string;
+    minGrowth?: number;
+    sort?: string;
+    page?: number;
+    limit?: number;
+  }) => apiClient.get<ApiResponse<Signal[]>>('/signals', { params }),
+
+  getSignalBySlug: (slug: string) =>
+    apiClient.get<ApiResponse<Signal>>(`/signals/${slug}`),
+
+  createSignal: (data: Partial<Signal>) =>
+    apiClient.post<ApiResponse<Signal>>('/signals', data),
+
+  uploadSignalFile: (id: string, formData: FormData) =>
+    apiClient.post<ApiResponse<{ fileKey: string; demoFileKey?: string }>>(`/signals/${id}/upload`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }),
+
+  updateStatus: (id: string, status: 'APPROVED' | 'REJECTED') =>
+    apiClient.patch<ApiResponse<Signal>>(`/signals/${id}/status`, { status }),
+
+  updateSignal: (id: string, data: Partial<Signal>) =>
+    apiClient.patch<ApiResponse<Signal>>(`/signals/${id}`, data),
+
+  deleteSignal: (id: string) =>
+    apiClient.delete<ApiResponse<{ id: string; message: string }>>(`/signals/${id}`),
 };
 
 export const ordersApi = {
@@ -186,6 +234,7 @@ export const ordersApi = {
     productType?: ProductType;
     botId?: string;
     indicatorId?: string;
+    signalId?: string;
     paymentMethod: 'STRIPE' | 'VIETQR' | 'BANK_TRANSFER';
   }) => apiClient.post<ApiResponse<{ order: Order; license?: License }>>('/orders/checkout', body),
 
@@ -203,6 +252,11 @@ export const licensesApi = {
   resetAccount: (id: string) =>
     apiClient.patch<ApiResponse<License>>(`/licenses/${id}/reset-account`),
 
-  verify: (body: { licenseKey: string; accountNumber: string; botId?: string; indicatorId?: string }) =>
-    apiClient.post<ApiResponse<{ valid: boolean }>>('/licenses/verify', body),
+  verify: (body: {
+    licenseKey: string;
+    accountNumber: string;
+    botId?: string;
+    indicatorId?: string;
+    signalId?: string;
+  }) => apiClient.post<ApiResponse<{ valid: boolean }>>('/licenses/verify', body),
 };

@@ -5,6 +5,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { BotsModule } from './modules/bots/bots.module';
 import { IndicatorsModule } from './modules/indicators/indicators.module';
+import { SignalsModule } from './modules/signals/signals.module';
 import { StorageModule } from './modules/storage/storage.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { LicensesModule } from './modules/licenses/licenses.module';
@@ -18,6 +19,7 @@ import { RolesGuard } from './common/guards/roles.guard';
     UsersModule,
     BotsModule,
     IndicatorsModule,
+    SignalsModule,
     StorageModule,
     OrdersModule,
     LicensesModule,

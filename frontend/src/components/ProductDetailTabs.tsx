@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Bot, Indicator, ProductType, Review } from '@/types';
+import { Bot, Indicator, Signal, ProductType, Review } from '@/types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
@@ -10,7 +10,10 @@ import { formatCurrency, formatDate } from '@/lib/utils';
 import {
   fallbackBots,
   fallbackIndicators,
+  fallbackSignals,
   INDICATOR_CATEGORY_LABELS,
+  SIGNAL_CATEGORY_LABELS,
+  SIGNAL_RISK_LABELS,
 } from '@/lib/fallback-data';
 import { useAuthStore } from '@/store/useAuthStore';
 import {
@@ -32,6 +35,9 @@ import {
   Image as ImageIcon,
   FolderOpen,
   Info,
+  Radio,
+  Users,
+  Server,
 } from 'lucide-react';
 
 export type DetailTabKey = 'OVERVIEW' | 'REVIEWS' | 'COMMENTS' | 'WHATS_NEW';
@@ -40,6 +46,7 @@ interface ProductDetailTabsProps {
   productType: ProductType;
   bot?: Bot;
   indicator?: Indicator;
+  signal?: Signal;
   onToast: (msg: { type: 'success' | 'error'; message: string }) => void;
 }
 
@@ -74,11 +81,18 @@ interface ChangelogItem {
   codeNote?: string;
 }
 
-function renderFormattedDescription(raw: string, isIndicator: boolean) {
+function renderFormattedDescription(raw: string, productType: ProductType) {
   const blocks = raw
     .split('\n\n')
     .map((b) => b.trim())
     .filter(Boolean);
+
+  const iconColor =
+    productType === 'SIGNAL'
+      ? 'text-emerald-600'
+      : productType === 'INDICATOR'
+        ? 'text-indigo-600'
+        : 'text-ocean-600';
 
   return (
     <div className="space-y-5">
@@ -108,11 +122,7 @@ function renderFormattedDescription(raw: string, isIndicator: boolean) {
               <ul className="space-y-2 pt-1">
                 {bulletLines.map((b, bIdx) => (
                   <li key={bIdx} className="flex items-start gap-2.5 text-sm text-slate-700">
-                    <CheckCircle2
-                      className={`w-4 h-4 mt-0.5 flex-shrink-0 ${
-                        isIndicator ? 'text-indigo-600' : 'text-ocean-600'
-                      }`}
-                    />
+                    <CheckCircle2 className={`w-4 h-4 mt-0.5 flex-shrink-0 ${iconColor}`} />
                     <span>{b.replace(/^[-•]\s*/, '')}</span>
                   </li>
                 ))}
@@ -129,20 +139,23 @@ export function ProductDetailTabs({
   productType,
   bot,
   indicator,
+  signal,
   onToast,
 }: ProductDetailTabsProps) {
   const { user, isAuthenticated } = useAuthStore();
   const isIndicator = productType === 'INDICATOR';
+  const isSignal = productType === 'SIGNAL';
+  const activeEntity = isSignal ? signal : isIndicator ? indicator : bot;
 
-  const title = (isIndicator ? indicator?.title : bot?.title) || '';
-  const slug = (isIndicator ? indicator?.slug : bot?.slug) || '';
-  const shortDesc = (isIndicator ? indicator?.shortDesc : bot?.shortDesc) || '';
-  const description = (isIndicator ? indicator?.description : bot?.description) || '';
-  const platform = (isIndicator ? indicator?.platform : bot?.platform) || 'MT5';
-  const version = (isIndicator ? indicator?.version : bot?.version) || '1.0.0';
-  const thumbnailUrl = isIndicator ? indicator?.thumbnailUrl : bot?.thumbnailUrl;
-  const updatedAt = (isIndicator ? indicator?.updatedAt : bot?.updatedAt) || new Date().toISOString();
-  const baseReviews: Review[] = (isIndicator ? indicator?.reviews : bot?.reviews) || [];
+  const title = activeEntity?.title || '';
+  const slug = activeEntity?.slug || '';
+  const shortDesc = activeEntity?.shortDesc || '';
+  const description = activeEntity?.description || '';
+  const platform = activeEntity?.platform || 'MT5';
+  const version = activeEntity?.version || '1.0.0';
+  const thumbnailUrl = activeEntity?.thumbnailUrl;
+  const updatedAt = activeEntity?.updatedAt || new Date().toISOString();
+  const baseReviews: Review[] = activeEntity?.reviews || [];
 
   const [activeTab, setActiveTab] = useState<DetailTabKey>('OVERVIEW');
   const [reviewSort, setReviewSort] = useState<'newest' | 'highest'>('newest');
@@ -208,9 +221,11 @@ export function ProductDetailTabs({
       isDeveloper: true,
       date: '15/09/2026 09:00',
       title: `HƯỚNG DẪN CÀI ĐẶT & KÍCH HOẠT BẢN QUYỀN ${title.toUpperCase()}`,
-      content: isIndicator
-        ? `1. Tải file thực thi và chép vào thư mục MQL4/Indicators hoặc MQL5/Indicators.\n2. Mở Tools -> Options -> Expert Advisors -> tích chọn "Allow WebRequest for listed URL" và thêm địa chỉ API xác thực của OceanEA.\n3. Kéo chỉ báo vào biểu đồ, nhập mã IND-XXXX-XXXX-XXXX vào ô LicenseKey.`
-        : `1. Tải file thực thi và chép vào thư mục MQL4/Experts hoặc MQL5/Experts.\n2. Mở Tools -> Options -> Expert Advisors -> bật Algo Trading và thêm URL xác thực License vào danh sách WebRequest.\n3. Khuyến nghị chạy trên VPS có độ trễ < 15ms tới máy chủ sàn ECN/Raw Spread.`,
+      content: isSignal
+        ? `1. Tải bộ EA Signal Copier của OceanEA và chép vào thư mục MQL4/Experts hoặc MQL5/Experts.\n2. Mở Tools -> Options -> Expert Advisors -> bật Algo Trading và thêm URL xác thực của OceanEA.\n3. Kéo Copier vào 1 biểu đồ bất kỳ, nhập mã SIG-XXXX-XXXX-XXXX vào ô SignalLicenseKey để tự động đồng bộ lệnh từ tài khoản Master (${signal?.brokerServer || 'Live Server'}).`
+        : isIndicator
+          ? `1. Tải file thực thi và chép vào thư mục MQL4/Indicators hoặc MQL5/Indicators.\n2. Mở Tools -> Options -> Expert Advisors -> tích chọn "Allow WebRequest for listed URL" và thêm địa chỉ API xác thực của OceanEA.\n3. Kéo chỉ báo vào biểu đồ, nhập mã IND-XXXX-XXXX-XXXX vào ô LicenseKey.`
+          : `1. Tải file thực thi và chép vào thư mục MQL4/Experts hoặc MQL5/Experts.\n2. Mở Tools -> Options -> Expert Advisors -> bật Algo Trading và thêm URL xác thực License vào danh sách WebRequest.\n3. Khuyến nghị chạy trên VPS có độ trễ < 15ms tới máy chủ sàn ECN/Raw Spread.`,
     },
     {
       id: 'cmt-2',
@@ -398,6 +413,7 @@ export function ProductDetailTabs({
 
   const relatedBots = fallbackBots.filter((b) => b.slug !== slug).slice(0, 3);
   const relatedIndicators = fallbackIndicators.filter((i) => i.slug !== slug).slice(0, 3);
+  const relatedSignals = fallbackSignals.filter((s) => s.slug !== slug).slice(0, 3);
 
   const tabs: Array<{ key: DetailTabKey; label: string; count?: number }> = [
     { key: 'OVERVIEW', label: 'Overview' },
@@ -406,7 +422,11 @@ export function ProductDetailTabs({
     { key: 'WHATS_NEW', label: "What's new" },
   ];
 
-  const accentBorder = isIndicator ? 'border-t-indigo-600 text-indigo-700' : 'border-t-ocean-600 text-ocean-700';
+  const accentBorder = isSignal
+    ? 'border-t-emerald-600 text-emerald-700'
+    : isIndicator
+      ? 'border-t-indigo-600 text-indigo-700'
+      : 'border-t-ocean-600 text-ocean-700';
 
   return (
     <div className="space-y-0">
@@ -429,10 +449,14 @@ export function ProductDetailTabs({
             </div>
             <div
               className={`absolute bottom-0 inset-x-0 py-1 text-center text-[10px] font-extrabold uppercase tracking-wider text-white ${
-                isIndicator ? 'bg-indigo-600/95' : 'bg-ocean-600/95'
+                isSignal
+                  ? 'bg-emerald-600/95'
+                  : isIndicator
+                    ? 'bg-indigo-600/95'
+                    : 'bg-ocean-600/95'
               }`}
             >
-              {isIndicator ? 'Custom Indicator' : 'Expert Advisor'}
+              {isSignal ? 'Live Copy Signal' : isIndicator ? 'Custom Indicator' : 'Expert Advisor'}
             </div>
           </div>
 
@@ -456,10 +480,19 @@ export function ProductDetailTabs({
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-500">
               <span
                 className={`font-bold flex items-center gap-1 ${
-                  isIndicator ? 'text-indigo-700' : 'text-ocean-700'
+                  isSignal
+                    ? 'text-emerald-700'
+                    : isIndicator
+                      ? 'text-indigo-700'
+                      : 'text-ocean-700'
                 }`}
               >
-                {isIndicator ? (
+                {isSignal ? (
+                  <>
+                    <Radio className="w-3.5 h-3.5" />
+                    {signal ? SIGNAL_CATEGORY_LABELS[signal.category] : 'Trading Signals'}
+                  </>
+                ) : isIndicator ? (
                   <>
                     <Activity className="w-3.5 h-3.5" />
                     {indicator ? INDICATOR_CATEGORY_LABELS[indicator.category] : 'Indicators'}
@@ -486,7 +519,15 @@ export function ProductDetailTabs({
               </span>
 
               <span>
-                Activations: <strong className="text-slate-800">10 VPS</strong>
+                {isSignal ? (
+                  <>
+                    Subscribers: <strong className="text-emerald-700">{signal?.subscribers ?? 120}</strong>
+                  </>
+                ) : (
+                  <>
+                    Activations: <strong className="text-slate-800">10 VPS</strong>
+                  </>
+                )}
               </span>
             </div>
 
@@ -541,7 +582,65 @@ export function ProductDetailTabs({
         {activeTab === 'OVERVIEW' && (
           <div className="space-y-8">
             {/* Key Performance / Technical Metrics */}
-            {!isIndicator && bot ? (
+            {isSignal && signal ? (
+              <div>
+                <h2 className="text-xs font-black text-slate-400 uppercase tracking-wider mb-3">
+                  Hiệu Suất Tài Khoản Live Đã Xác Thực (Verified Live Signal Metrics)
+                </h2>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+                  <div className="bg-emerald-50/90 rounded-xl p-3.5 text-center border border-emerald-200">
+                    <p className="text-[10px] font-bold text-emerald-700 uppercase">Tăng trưởng</p>
+                    <p className="text-2xl font-black text-profit mt-0.5">
+                      +{signal.growthPercent}%
+                    </p>
+                  </div>
+                  <div className="bg-teal-50/80 rounded-xl p-3.5 text-center border border-teal-200">
+                    <p className="text-[10px] font-bold text-teal-800 uppercase">TB Hàng tháng</p>
+                    <p className="text-2xl font-black text-teal-900 mt-0.5">
+                      +{signal.monthlyAvg}%
+                    </p>
+                  </div>
+                  <div className="bg-drawdown-bg rounded-xl p-3.5 text-center border border-amber-200">
+                    <p className="text-[10px] font-bold text-slate-500 uppercase">Max Drawdown</p>
+                    <p className="text-2xl font-black text-drawdown mt-0.5">
+                      {signal.maxDrawdown}%
+                    </p>
+                  </div>
+                  <div className="bg-slate-50 rounded-xl p-3.5 text-center border border-slate-200">
+                    <p className="text-[10px] font-bold text-slate-500 uppercase">Rủi ro</p>
+                    <p className="text-sm font-black text-slate-800 mt-2">
+                      {SIGNAL_RISK_LABELS[signal.riskLevel]}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Extra Live Signal Info Strip */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3 text-xs">
+                  <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70 flex items-center justify-between">
+                    <span className="text-slate-500">Win Rate:</span>
+                    <strong className="text-profit">{signal.winRate}%</strong>
+                  </div>
+                  <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70 flex items-center justify-between">
+                    <span className="text-slate-500">Profit Factor:</span>
+                    <strong className="text-slate-900">{signal.profitFactor}</strong>
+                  </div>
+                  <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70 flex items-center justify-between">
+                    <span className="text-slate-500 flex items-center gap-1">
+                      <Users className="w-3.5 h-3.5 text-emerald-600" />
+                      Copy:
+                    </span>
+                    <strong className="text-slate-900">{signal.subscribers} người</strong>
+                  </div>
+                  <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70 flex items-center justify-between">
+                    <span className="text-slate-500 flex items-center gap-1">
+                      <Server className="w-3.5 h-3.5 text-slate-400" />
+                      Vốn tối thiểu:
+                    </span>
+                    <strong className="text-emerald-700">${signal.minDeposit}</strong>
+                  </div>
+                </div>
+              </div>
+            ) : !isIndicator && bot ? (
               <div>
                 <h2 className="text-xs font-black text-slate-400 uppercase tracking-wider mb-3">
                   Chỉ số Kiểm thử Xác thực (Verified Backtest & Live Metrics)
@@ -605,24 +704,36 @@ export function ProductDetailTabs({
             {/* Highlight Callout Box (MQL5 style) */}
             <div
               className={`rounded-2xl p-4 sm:p-5 border ${
-                isIndicator
-                  ? 'bg-indigo-50/50 border-indigo-200/80'
-                  : 'bg-ocean-50/60 border-ocean-200/80'
+                isSignal
+                  ? 'bg-emerald-50/60 border-emerald-200/80'
+                  : isIndicator
+                    ? 'bg-indigo-50/50 border-indigo-200/80'
+                    : 'bg-ocean-50/60 border-ocean-200/80'
               }`}
             >
               <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-slate-900 mb-1.5">
-                <Sparkles className={`w-4 h-4 ${isIndicator ? 'text-indigo-600' : 'text-ocean-600'}`} />
+                <Sparkles
+                  className={`w-4 h-4 ${
+                    isSignal
+                      ? 'text-emerald-600'
+                      : isIndicator
+                        ? 'text-indigo-600'
+                        : 'text-ocean-600'
+                  }`}
+                />
                 Cam kết Chất lượng từ Đội ngũ Kỹ sư OceanEA
               </div>
               <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
-                {isIndicator
-                  ? 'Chỉ báo được lập trình gốc trên C++/MQL tối ưu hiệu năng, tuyệt đối không vẽ lại tín hiệu quá khứ (Zero Repaint), đi kèm sẵn bộ hướng dẫn kết hợp Quản lý vốn và file cấu hình chuẩn ở tab Comments.'
-                  : 'Hệ thống tuyệt đối KHÔNG sử dụng nhồi lệnh vô kỷ luật. Mọi lệnh giao dịch đều có Stop Loss & Take Profit vật lý bảo vệ tài khoản trước biến động mạnh, đã kiểm định trên dữ liệu Tick Data thực tế nhiều năm.'}
+                {isSignal
+                  ? `Tài khoản gốc chạy tiền thật 100% trên máy chủ ${signal?.brokerServer || 'ECN Live'}, sao chép qua hệ thống OceanEA Copier độc quyền với độ trễ < 80ms, tự động cân chỉnh khối lượng Lot tương ứng với số dư tài khoản của bạn.`
+                  : isIndicator
+                    ? 'Chỉ báo được lập trình gốc trên C++/MQL tối ưu hiệu năng, tuyệt đối không vẽ lại tín hiệu quá khứ (Zero Repaint), đi kèm sẵn bộ hướng dẫn kết hợp Quản lý vốn và file cấu hình chuẩn ở tab Comments.'
+                    : 'Hệ thống tuyệt đối KHÔNG sử dụng nhồi lệnh vô kỷ luật. Mọi lệnh giao dịch đều có Stop Loss & Take Profit vật lý bảo vệ tài khoản trước biến động mạnh, đã kiểm định trên dữ liệu Tick Data thực tế nhiều năm.'}
               </p>
             </div>
 
             {/* Formatted Strategy / Algorithm Description */}
-            <div>{renderFormattedDescription(description, isIndicator)}</div>
+            <div>{renderFormattedDescription(description, productType)}</div>
 
             {/* Recommendations Block (MQL5 style) */}
             <div className="space-y-2.5">
@@ -743,15 +854,23 @@ export function ProductDetailTabs({
             {/* Recommended Products Strip at bottom of Overview (MQL5 Image 4 style) */}
             <div className="pt-4 border-t border-slate-100 space-y-3">
               <h3 className="text-sm font-black uppercase tracking-wider text-slate-900">
-                {isIndicator
-                  ? 'Các Chỉ báo Indicator Khác Cùng Hệ Sinh Thái'
-                  : 'Các Hệ thống Bot EA Đề xuất Khác'}
+                {isSignal
+                  ? 'Các Kênh Tín Hiệu Signal Nổi Bật Khác'
+                  : isIndicator
+                    ? 'Các Chỉ báo Indicator Khác Cùng Hệ Sinh Thái'
+                    : 'Các Hệ thống Bot EA Đề xuất Khác'}
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {(isIndicator ? relatedIndicators : relatedBots).map((item) => (
+                {(isSignal ? relatedSignals : isIndicator ? relatedIndicators : relatedBots).map((item) => (
                   <Link
                     key={item.id}
-                    href={isIndicator ? `/indicators/${item.slug}` : `/bots/${item.slug}`}
+                    href={
+                      isSignal
+                        ? `/signals/${item.slug}`
+                        : isIndicator
+                          ? `/indicators/${item.slug}`
+                          : `/bots/${item.slug}`
+                    }
                     className="group flex items-center gap-3 p-2.5 rounded-xl border border-slate-200 hover:border-ocean-300 hover:bg-slate-50/60 transition-all"
                   >
                     <img
@@ -765,6 +884,7 @@ export function ProductDetailTabs({
                       </p>
                       <p className="text-[11px] font-black text-ocean-800 mt-0.5">
                         {formatCurrency(item.price)}
+                        {isSignal && Number(item.price) > 0 ? '/tháng' : ''}
                       </p>
                     </div>
                   </Link>

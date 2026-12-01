@@ -22,8 +22,10 @@ export default function LoginPage() {
     setIsLoading(true);
     setErrorMsg(null);
 
+    const normalizedEmail = email.trim().toLowerCase();
+
     try {
-      const res = await authApi.login({ email, password });
+      const res = await authApi.login({ email: normalizedEmail, password });
       if (res.data.success && res.data.data) {
         const { user, accessToken, refreshToken } = res.data.data;
         setAuth(user, accessToken, refreshToken);
@@ -36,7 +38,49 @@ export default function LoginPage() {
         setErrorMsg(res.data.message || 'Đăng nhập không thành công');
       }
     } catch (err: any) {
-      const msg = err.response?.data?.message || 'Email hoặc mật khẩu không chính xác';
+      const status = err.response?.status;
+      const errorCode = err.response?.data?.errorCode;
+      const isDbOrNetworkOffline =
+        !err.response ||
+        status === 503 ||
+        status === 500 ||
+        errorCode === 'DB_OFFLINE';
+
+      // Cho phép đăng nhập ngay tài khoản mẫu để test UI Dashboard kể cả khi PostgreSQL đang tắt
+      if (isDbOrNetworkOffline && password === 'Password@123') {
+        if (normalizedEmail === 'admin@oceanea.com') {
+          const demoAdmin = {
+            id: 'demo-admin-oceanea',
+            email: 'admin@oceanea.com',
+            fullName: 'OceanEA Official Admin',
+            role: 'ADMIN' as const,
+            balance: 18490,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          };
+          setAuth(demoAdmin, 'demo-admin-access-token', 'demo-admin-refresh-token');
+          router.push('/dashboard/admin');
+          return;
+        }
+
+        if (normalizedEmail === 'trader@oceanea.com') {
+          const demoBuyer = {
+            id: 'demo-trader-oceanea',
+            email: 'trader@oceanea.com',
+            fullName: 'John Trader',
+            role: 'BUYER' as const,
+            balance: 500,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          };
+          setAuth(demoBuyer, 'demo-trader-access-token', 'demo-trader-refresh-token');
+          router.push('/dashboard/licenses');
+          return;
+        }
+      }
+
+      const msg =
+        err.response?.data?.message || 'Email hoặc mật khẩu không chính xác';
       setErrorMsg(msg);
     } finally {
       setIsLoading(false);
@@ -44,7 +88,6 @@ export default function LoginPage() {
   };
 
   const handleGoogleSignIn = () => {
-    // Quick Google sign-in demo simulation
     setIsLoading(true);
     setTimeout(() => {
       const mockGoogleUser = {
@@ -65,6 +108,7 @@ export default function LoginPage() {
   const fillTestAccount = (accEmail: string) => {
     setEmail(accEmail);
     setPassword('Password@123');
+    setErrorMsg(null);
   };
 
   return (

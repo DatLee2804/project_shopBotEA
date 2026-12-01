@@ -8,6 +8,7 @@ import {
   ArrowUpDown,
   Bot as BotIcon,
   Activity,
+  Radio,
   LayoutGrid,
 } from 'lucide-react';
 
@@ -36,6 +37,7 @@ export function FilterBar() {
     { label: 'Tất cả sản phẩm', value: 'ALL', icon: LayoutGrid, activeClass: 'bg-slate-900 text-white' },
     { label: 'Chỉ Bot EA (Tự động)', value: 'BOT_EA', icon: BotIcon, activeClass: 'bg-ocean-600 text-white' },
     { label: 'Chỉ Indicator (Chỉ báo)', value: 'INDICATOR', icon: Activity, activeClass: 'bg-indigo-600 text-white' },
+    { label: 'Chỉ Signal (Tín hiệu)', value: 'SIGNAL', icon: Radio, activeClass: 'bg-emerald-600 text-white' },
   ];
 
   const platforms = [
@@ -53,7 +55,7 @@ export function FilterBar() {
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm mb-10 space-y-3.5">
-      {/* Row 1: Product Type Switcher (Bot EA vs Indicator) */}
+      {/* Row 1: Product Type Switcher (Bot EA vs Indicator vs Signal) */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-bold text-slate-400 uppercase tracking-wider mr-1">
@@ -81,19 +83,25 @@ export function FilterBar() {
 
         {/* Quick Jump Links when viewing ALL */}
         {currentType === 'ALL' && (
-          <div className="hidden md:flex items-center gap-2 text-xs">
+          <div className="hidden xl:flex items-center gap-2 text-xs">
             <span className="text-slate-400">Đi nhanh tới:</span>
             <a
               href="#bots-section"
               className="font-semibold text-ocean-700 bg-ocean-50 hover:bg-ocean-100 px-2.5 py-1 rounded-lg transition-colors"
             >
-              ↓ Danh sách Bot EA
+              ↓ Bot EA
             </a>
             <a
               href="#indicators-section"
               className="font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 rounded-lg transition-colors"
             >
-              ↓ Danh sách Indicator
+              ↓ Indicator
+            </a>
+            <a
+              href="#signals-section"
+              className="font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg transition-colors"
+            >
+              ↓ Signal
             </a>
           </div>
         )}
@@ -125,7 +133,7 @@ export function FilterBar() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {currentType !== 'INDICATOR' && (
+          {currentType !== 'INDICATOR' && currentType !== 'SIGNAL' && (
             <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
               <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
               <span className="text-xs text-slate-500 font-medium">Winrate EA:</span>

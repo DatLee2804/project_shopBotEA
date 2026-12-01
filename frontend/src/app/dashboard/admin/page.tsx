@@ -1,8 +1,16 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
-import { Bot, Indicator, IndicatorCategory, ProductType } from '@/types';
+import {
+  Bot,
+  Indicator,
+  IndicatorCategory,
+  Signal,
+  SignalCategory,
+  SignalRisk,
+  ProductType,
+} from '@/types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Toast } from '@/components/ui/Toast';
@@ -10,9 +18,12 @@ import { formatCurrency, formatDate } from '@/lib/utils';
 import {
   fallbackBots,
   fallbackIndicators,
+  fallbackSignals,
   INDICATOR_CATEGORY_LABELS,
+  SIGNAL_CATEGORY_LABELS,
+  SIGNAL_RISK_LABELS,
 } from '@/lib/fallback-data';
-import { botsApi, indicatorsApi } from '@/lib/api-client';
+import { botsApi, indicatorsApi, signalsApi } from '@/lib/api-client';
 import {
   ShieldCheck,
   Plus,
@@ -27,7 +38,12 @@ import {
   Eye,
   Bot as BotIcon,
   Activity,
+  Radio,
   BellRing,
+  Pencil,
+  Trash2,
+  ExternalLink,
+  Server,
 } from 'lucide-react';
 
 interface AdminLicenseItem {
@@ -102,18 +118,63 @@ const initialLicenses: AdminLicenseItem[] = [
     expiresAt: '2027-02-10T23:59:59Z',
     createdAt: '2026-11-11T00:00:00Z',
   },
+  {
+    id: 'lic5',
+    licenseKey: 'SIG-DEMO-2026-7777',
+    productType: 'SIGNAL',
+    customerName: 'John Trader',
+    customerEmail: 'trader@oceanea.com',
+    productTitle: 'OceanAlpha Gold Institutional Live',
+    planType: 'RENTAL',
+    mtAccountNo: '21008899',
+    resetCount: 0,
+    isActive: true,
+    expiresAt: '2027-12-31T23:59:59Z',
+    createdAt: '2026-11-12T00:00:00Z',
+  },
 ];
 
-type AdminTab = 'BOTS' | 'INDICATORS' | 'LICENSES' | 'ORDERS';
+type AdminTab = 'BOTS' | 'INDICATORS' | 'SIGNALS' | 'LICENSES' | 'ORDERS';
 
 export default function AdminDashboardPage() {
   const [activeTab, setActiveTab] = useState<AdminTab>('BOTS');
   const [bots, setBots] = useState<Bot[]>(fallbackBots);
   const [indicators, setIndicators] = useState<Indicator[]>(fallbackIndicators);
+  const [signals, setSignals] = useState<Signal[]>(fallbackSignals);
   const [licenses, setLicenses] = useState<AdminLicenseItem[]>(initialLicenses);
 
   const [createMode, setCreateMode] = useState<ProductType | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
+  useEffect(() => {
+    botsApi
+      .getBots({ limit: 50 })
+      .then((res) => {
+        if (res.data.success && res.data.data?.length) {
+          setBots(res.data.data);
+        }
+      })
+      .catch(() => {});
+
+    indicatorsApi
+      .getIndicators({ limit: 50 })
+      .then((res) => {
+        if (res.data.success && res.data.data?.length) {
+          setIndicators(res.data.data);
+        }
+      })
+      .catch(() => {});
+
+    signalsApi
+      .getSignals({ limit: 50 })
+      .then((res) => {
+        if (res.data.success && res.data.data?.length) {
+          setSignals(res.data.data);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // Common Form Fields
   const [title, setTitle] = useState('');
@@ -136,6 +197,16 @@ export default function AdminDashboardPage() {
   const [hasAlert, setHasAlert] = useState(true);
   const [timeframes, setTimeframes] = useState('M5, M15, H1, H4');
 
+  // Signal Specific Fields
+  const [signalCategory, setSignalCategory] = useState<SignalCategory>('GOLD_SCALPING');
+  const [signalRisk, setSignalRisk] = useState<SignalRisk>('LOW');
+  const [growthPercent, setGrowthPercent] = useState('');
+  const [monthlyAvg, setMonthlyAvg] = useState('');
+  const [subscribers, setSubscribers] = useState('');
+  const [weeksActive, setWeeksActive] = useState('');
+  const [brokerServer, setBrokerServer] = useState('Exness-MT5Real');
+  const [minDeposit, setMinDeposit] = useState('300');
+
   const resetForm = () => {
     setTitle('');
     setShortDesc('');
@@ -151,6 +222,97 @@ export default function AdminDashboardPage() {
     setIsNonRepaint(true);
     setHasAlert(true);
     setTimeframes('M5, M15, H1, H4');
+    setSignalCategory('GOLD_SCALPING');
+    setSignalRisk('LOW');
+    setGrowthPercent('');
+    setMonthlyAvg('');
+    setSubscribers('');
+    setWeeksActive('');
+    setBrokerServer('Exness-MT5Real');
+    setMinDeposit('300');
+    setEditingId(null);
+  };
+
+  const openEditBot = (bot: Bot) => {
+    setEditingId(bot.id);
+    setTitle(bot.title);
+    setShortDesc(bot.shortDesc);
+    setDescription(bot.description || '');
+    setPrice(String(bot.price));
+    setPlatform(bot.platform);
+    setWinRate(String(bot.winRate ?? 75));
+    setMaxDrawdown(String(bot.maxDrawdown ?? 10));
+    setProfitFactor(String(bot.profitFactor ?? 2));
+    setCreateMode('BOT_EA');
+  };
+
+  const openEditIndicator = (ind: Indicator) => {
+    setEditingId(ind.id);
+    setTitle(ind.title);
+    setShortDesc(ind.shortDesc);
+    setDescription(ind.description || '');
+    setPrice(String(ind.price));
+    setPlatform(ind.platform);
+    setCategory(ind.category);
+    setAccuracyRate(String(ind.accuracyRate ?? 85));
+    setIsNonRepaint(ind.isNonRepaint ?? true);
+    setHasAlert(ind.hasAlert ?? true);
+    setTimeframes(ind.timeframes || 'M5, M15, H1, H4');
+    setCreateMode('INDICATOR');
+  };
+
+  const handleDeleteBot = async (bot: Bot) => {
+    if (!window.confirm(`Bạn chắc chắn muốn xóa Bot EA "${bot.title}"?`)) return;
+    try {
+      await botsApi.deleteBot(bot.id);
+    } catch {
+      // Fallback local state if DB offline
+    }
+    setBots((prev) => prev.filter((item) => item.id !== bot.id));
+    setToastMsg({ type: 'success', message: `Đã xóa Bot EA "${bot.title}" thành công!` });
+  };
+
+  const handleDeleteIndicator = async (ind: Indicator) => {
+    if (!window.confirm(`Bạn chắc chắn muốn xóa Indicator "${ind.title}"?`)) return;
+    try {
+      await indicatorsApi.deleteIndicator(ind.id);
+    } catch {
+      // Fallback local state if DB offline
+    }
+    setIndicators((prev) => prev.filter((item) => item.id !== ind.id));
+    setToastMsg({ type: 'success', message: `Đã xóa Indicator "${ind.title}" thành công!` });
+  };
+
+  const openEditSignal = (sig: Signal) => {
+    setEditingId(sig.id);
+    setTitle(sig.title);
+    setShortDesc(sig.shortDesc);
+    setDescription(sig.description || '');
+    setPrice(String(sig.price));
+    setPlatform(sig.platform);
+    setSignalCategory(sig.category);
+    setSignalRisk(sig.riskLevel);
+    setGrowthPercent(String(sig.growthPercent ?? 150));
+    setMonthlyAvg(String(sig.monthlyAvg ?? 12));
+    setMaxDrawdown(String(sig.maxDrawdown ?? 8));
+    setWinRate(String(sig.winRate ?? 78));
+    setProfitFactor(String(sig.profitFactor ?? 2.2));
+    setSubscribers(String(sig.subscribers ?? 50));
+    setWeeksActive(String(sig.weeksActive ?? 12));
+    setBrokerServer(sig.brokerServer || 'Exness-MT5Real');
+    setMinDeposit(String(sig.minDeposit ?? 300));
+    setCreateMode('SIGNAL');
+  };
+
+  const handleDeleteSignal = async (sig: Signal) => {
+    if (!window.confirm(`Bạn chắc chắn muốn xóa kênh Signal "${sig.title}"?`)) return;
+    try {
+      await signalsApi.deleteSignal(sig.id);
+    } catch {
+      // Fallback local state if DB offline
+    }
+    setSignals((prev) => prev.filter((item) => item.id !== sig.id));
+    setToastMsg({ type: 'success', message: `Đã xóa kênh Signal "${sig.title}" thành công!` });
   };
 
   const handleToggleLicenseActive = (licenseId: string) => {
@@ -207,27 +369,48 @@ export default function AdminDashboardPage() {
         profitFactor: profitFactor ? parseFloat(profitFactor) : 2.0,
       };
 
-      try {
-        await botsApi.createBot(payload);
-      } catch {
-        // Fallback local state when DB offline
-      }
+      if (editingId) {
+        try {
+          await botsApi.updateBot(editingId, payload);
+        } catch {
+          // Fallback local state when DB offline
+        }
+        setBots((prev) =>
+          prev.map((b) =>
+            b.id === editingId
+              ? { ...b, ...payload, updatedAt: new Date().toISOString() }
+              : b,
+          ),
+        );
+        setActiveTab('BOTS');
+        setToastMsg({ type: 'success', message: 'Đã cập nhật Bot EA thành công!' });
+      } else {
+        let createdBot: Bot | null = null;
+        try {
+          const res = await botsApi.createBot(payload);
+          if (res.data.success && res.data.data) {
+            createdBot = res.data.data;
+          }
+        } catch {
+          // Fallback local state when DB offline
+        }
 
-      const newBot: Bot = {
-        id: 'bot-' + Date.now(),
-        slug,
-        ...payload,
-        demoFileKey: null,
-        thumbnailUrl:
-          'https://images.unsplash.com/photo-1642543492481-44e81e3914a7?auto=format&fit=crop&w=600&q=80',
-        status: 'APPROVED',
-        sellerId: 'company',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-      setBots([newBot, ...bots]);
-      setActiveTab('BOTS');
-      setToastMsg({ type: 'success', message: 'Đã xuất bản Bot EA mới vào bảng Bot thành công!' });
+        const newBot: Bot = createdBot || {
+          id: 'bot-' + Date.now(),
+          slug,
+          ...payload,
+          demoFileKey: null,
+          thumbnailUrl:
+            'https://images.unsplash.com/photo-1642543492481-44e81e3914a7?auto=format&fit=crop&w=600&q=80',
+          status: 'APPROVED',
+          sellerId: 'company',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+        setBots([newBot, ...bots]);
+        setActiveTab('BOTS');
+        setToastMsg({ type: 'success', message: 'Đã xuất bản Bot EA mới vào bảng Bot thành công!' });
+      }
     } else if (createMode === 'INDICATOR') {
       const payload = {
         title,
@@ -244,30 +427,118 @@ export default function AdminDashboardPage() {
         timeframes: timeframes || 'M5, M15, H1, H4',
       };
 
-      try {
-        await indicatorsApi.createIndicator(payload);
-      } catch {
-        // Fallback local state when DB offline
-      }
+      if (editingId) {
+        try {
+          await indicatorsApi.updateIndicator(editingId, payload);
+        } catch {
+          // Fallback local state when DB offline
+        }
+        setIndicators((prev) =>
+          prev.map((ind) =>
+            ind.id === editingId
+              ? { ...ind, ...payload, updatedAt: new Date().toISOString() }
+              : ind,
+          ),
+        );
+        setActiveTab('INDICATORS');
+        setToastMsg({ type: 'success', message: 'Đã cập nhật Indicator thành công!' });
+      } else {
+        let createdInd: Indicator | null = null;
+        try {
+          const res = await indicatorsApi.createIndicator(payload);
+          if (res.data.success && res.data.data) {
+            createdInd = res.data.data;
+          }
+        } catch {
+          // Fallback local state when DB offline
+        }
 
-      const newInd: Indicator = {
-        id: 'ind-' + Date.now(),
-        slug,
-        ...payload,
-        demoFileKey: null,
-        thumbnailUrl:
-          'https://images.unsplash.com/photo-1642790106117-e829e14a795f?auto=format&fit=crop&w=600&q=80',
-        status: 'APPROVED',
-        sellerId: 'company',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
+        const newInd: Indicator = createdInd || {
+          id: 'ind-' + Date.now(),
+          slug,
+          ...payload,
+          demoFileKey: null,
+          thumbnailUrl:
+            'https://images.unsplash.com/photo-1642790106117-e829e14a795f?auto=format&fit=crop&w=600&q=80',
+          status: 'APPROVED',
+          sellerId: 'company',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+        setIndicators([newInd, ...indicators]);
+        setActiveTab('INDICATORS');
+        setToastMsg({
+          type: 'success',
+          message: 'Đã xuất bản Chỉ báo mới vào bảng Indicator thành công!',
+        });
+      }
+    } else if (createMode === 'SIGNAL') {
+      const payload = {
+        title,
+        shortDesc,
+        description: description || shortDesc,
+        price: parseFloat(price),
+        platform,
+        version: 'Live-v1.0',
+        fileKey: `signals/${slug}/${mainFileName || 'oceanea_copier.ex5'}`,
+        category: signalCategory,
+        riskLevel: signalRisk,
+        growthPercent: growthPercent ? parseFloat(growthPercent) : 125.0,
+        monthlyAvg: monthlyAvg ? parseFloat(monthlyAvg) : 10.5,
+        maxDrawdown: maxDrawdown ? parseFloat(maxDrawdown) : 8.5,
+        winRate: winRate ? parseFloat(winRate) : 78.0,
+        profitFactor: profitFactor ? parseFloat(profitFactor) : 2.25,
+        subscribers: subscribers ? parseInt(subscribers, 10) : 25,
+        weeksActive: weeksActive ? parseInt(weeksActive, 10) : 12,
+        brokerServer: brokerServer || 'Exness-MT5Real',
+        minDeposit: minDeposit ? parseFloat(minDeposit) : 300,
       };
-      setIndicators([newInd, ...indicators]);
-      setActiveTab('INDICATORS');
-      setToastMsg({
-        type: 'success',
-        message: 'Đã xuất bản Chỉ báo mới vào bảng Indicator thành công!',
-      });
+
+      if (editingId) {
+        try {
+          await signalsApi.updateSignal(editingId, payload);
+        } catch {
+          // Fallback local state when DB offline
+        }
+        setSignals((prev) =>
+          prev.map((s) =>
+            s.id === editingId
+              ? { ...s, ...payload, updatedAt: new Date().toISOString() }
+              : s,
+          ),
+        );
+        setActiveTab('SIGNALS');
+        setToastMsg({ type: 'success', message: 'Đã cập nhật kênh Signal thành công!' });
+      } else {
+        let createdSig: Signal | null = null;
+        try {
+          const res = await signalsApi.createSignal(payload);
+          if (res.data.success && res.data.data) {
+            createdSig = res.data.data;
+          }
+        } catch {
+          // Fallback local state when DB offline
+        }
+
+        const newSig: Signal = createdSig || {
+          id: 'sig-' + Date.now(),
+          slug,
+          ...payload,
+          demoFileKey: null,
+          thumbnailUrl:
+            'https://images.unsplash.com/photo-1640340434855-6084b1f4901c?auto=format&fit=crop&w=600&q=80',
+          status: 'APPROVED',
+          sellerId: 'company',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+        setSignals([newSig, ...signals]);
+        setActiveTab('SIGNALS');
+        setToastMsg({
+          type: 'success',
+          message: 'Đã xuất bản Kênh Tín hiệu mới vào bảng Signal thành công!',
+        });
+      }
     }
 
     setCreateMode(null);
@@ -297,12 +568,23 @@ export default function AdminDashboardPage() {
                 </span>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
-                Phân tách quản lý 2 bảng dữ liệu độc lập: <strong>Bot EA</strong> & <strong>Indicator</strong>
+                Phân tách quản lý 3 bảng dữ liệu độc lập: <strong>Bot EA</strong>,{' '}
+                <strong>Indicator</strong> & <strong>Signal</strong>
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <a
+              href="http://localhost:4000/api/docs"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-800 border border-slate-200 hover:bg-slate-200 transition-colors"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              Swagger API Docs
+            </a>
+
             <Button
               variant="primary"
               onClick={() => {
@@ -325,12 +607,24 @@ export default function AdminDashboardPage() {
               <Plus className="w-4 h-4" />
               Đăng Indicator mới
             </Button>
+
+            <Button
+              variant="primary"
+              className="!bg-emerald-600 hover:!bg-emerald-700"
+              onClick={() => {
+                resetForm();
+                setCreateMode('SIGNAL');
+              }}
+            >
+              <Plus className="w-4 h-4" />
+              Đăng Signal mới
+            </Button>
           </div>
         </div>
       </div>
 
       {/* Overview Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
           <div className="flex items-center gap-2 text-xs text-slate-400 mb-2">
             <BotIcon className="w-4 h-4 text-ocean-600" />
@@ -351,16 +645,25 @@ export default function AdminDashboardPage() {
 
         <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
           <div className="flex items-center gap-2 text-xs text-slate-400 mb-2">
+            <Radio className="w-4 h-4 text-emerald-600" />
+            <span className="font-bold uppercase">Kênh Signal Live</span>
+          </div>
+          <p className="text-3xl font-black text-emerald-700">{signals.length}</p>
+          <p className="text-[11px] text-slate-500 mt-1">Bảng DB: <code className="font-mono">Signal</code></p>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div className="flex items-center gap-2 text-xs text-slate-400 mb-2">
             <KeyRound className="w-4 h-4 text-emerald-600" />
             <span className="font-bold uppercase">License Đang mở</span>
           </div>
           <p className="text-3xl font-black text-profit">
             {licenses.filter((l) => l.isActive).length}
           </p>
-          <p className="text-[11px] text-slate-500 mt-1">Cả mã EA- và IND-</p>
+          <p className="text-[11px] text-slate-500 mt-1">EA- • IND- • SIG-</p>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm col-span-2 lg:col-span-1">
           <div className="flex items-center gap-2 text-xs text-slate-400 mb-2">
             <DollarSign className="w-4 h-4 text-amber-600" />
             <span className="font-bold uppercase">Tổng Doanh thu</span>
@@ -397,10 +700,22 @@ export default function AdminDashboardPage() {
         </button>
 
         <button
+          onClick={() => setActiveTab('SIGNALS')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all ${
+            activeTab === 'SIGNALS'
+              ? 'bg-emerald-600 text-white shadow-sm'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <Radio className="w-4 h-4" />
+          Quản lý Signal ({signals.length})
+        </button>
+
+        <button
           onClick={() => setActiveTab('LICENSES')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all ${
             activeTab === 'LICENSES'
-              ? 'bg-emerald-600 text-white shadow-sm'
+              ? 'bg-teal-700 text-white shadow-sm'
               : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
@@ -468,8 +783,8 @@ export default function AdminDashboardPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3">
-                  <div className="text-right hidden sm:block">
+                <div className="flex items-center gap-2">
+                  <div className="text-right hidden sm:block mr-1">
                     <p className="text-xs font-bold text-profit">{b.winRate}% Winrate</p>
                     <p className="text-xs text-drawdown">{b.maxDrawdown}% Max DD</p>
                   </div>
@@ -479,6 +794,19 @@ export default function AdminDashboardPage() {
                       Xem
                     </Button>
                   </Link>
+                  <Button variant="outline" size="sm" onClick={() => openEditBot(b)}>
+                    <Pencil className="w-3.5 h-3.5" />
+                    Sửa
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="!text-rose-600 !border-rose-200 hover:!bg-rose-50"
+                    onClick={() => handleDeleteBot(b)}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Xóa
+                  </Button>
                 </div>
               </div>
             ))}
@@ -535,8 +863,8 @@ export default function AdminDashboardPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3">
-                  <div className="text-right hidden sm:block">
+                <div className="flex items-center gap-2">
+                  <div className="text-right hidden sm:block mr-1">
                     <p className="text-xs font-bold text-profit">{ind.accuracyRate}% Chuẩn xác</p>
                     <p className="text-xs text-amber-700 flex items-center justify-end gap-1">
                       <BellRing className="w-3 h-3" />
@@ -549,6 +877,105 @@ export default function AdminDashboardPage() {
                       Xem
                     </Button>
                   </Link>
+                  <Button variant="outline" size="sm" onClick={() => openEditIndicator(ind)}>
+                    <Pencil className="w-3.5 h-3.5" />
+                    Sửa
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="!text-rose-600 !border-rose-200 hover:!bg-rose-50"
+                    onClick={() => handleDeleteIndicator(ind)}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Xóa
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2.5: SIGNALS MANAGEMENT */}
+      {activeTab === 'SIGNALS' && (
+        <div className="bg-white rounded-2xl border border-emerald-200 shadow-sm overflow-hidden">
+          <div className="px-6 py-4 border-b border-emerald-100 bg-emerald-50/40 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Radio className="w-4 h-4 text-emerald-600" />
+              <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider">
+                Danh sách Signal (Tín hiệu Sao chép Giao dịch Live)
+              </h2>
+            </div>
+            <span className="text-xs text-emerald-700 font-semibold">Prisma Model: Signal</span>
+          </div>
+
+          <div className="divide-y divide-slate-100">
+            {signals.map((sig) => (
+              <div
+                key={sig.id}
+                className="p-5 flex items-center justify-between flex-wrap gap-4 hover:bg-emerald-50/20 transition-colors"
+              >
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 flex-shrink-0">
+                    <Radio className="w-6 h-6" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="text-sm font-bold text-slate-900 truncate">{sig.title}</h3>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                        {SIGNAL_CATEGORY_LABELS[sig.category]}
+                      </span>
+                      <Badge platform={sig.platform} />
+                      <span className="text-xs font-mono text-slate-400">{sig.weeksActive}w Live</span>
+                    </div>
+                    <p className="text-xs text-slate-500 line-clamp-1 mt-0.5">{sig.shortDesc}</p>
+                    <div className="flex items-center gap-3 text-xs text-slate-400 mt-1 flex-wrap">
+                      <span>
+                        Phí copy:{' '}
+                        <strong className="text-emerald-900">
+                          {Number(sig.price) === 0 ? 'Miễn phí' : `${formatCurrency(sig.price)}/tháng`}
+                        </strong>
+                      </span>
+                      <span>•</span>
+                      <span className="inline-flex items-center gap-1">
+                        <Server className="w-3 h-3" />
+                        <strong className="text-slate-700 font-mono">{sig.brokerServer}</strong>
+                      </span>
+                      <span>•</span>
+                      <span>
+                        <strong className="text-emerald-700">{sig.subscribers}</strong> người copy
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <div className="text-right hidden sm:block mr-1">
+                    <p className="text-xs font-bold text-profit">+{sig.growthPercent}% Growth</p>
+                    <p className="text-xs text-drawdown">
+                      {sig.maxDrawdown}% DD • {SIGNAL_RISK_LABELS[sig.riskLevel]}
+                    </p>
+                  </div>
+                  <Link href={`/signals/${sig.slug}`}>
+                    <Button variant="outline" size="sm">
+                      <Eye className="w-3.5 h-3.5" />
+                      Xem
+                    </Button>
+                  </Link>
+                  <Button variant="outline" size="sm" onClick={() => openEditSignal(sig)}>
+                    <Pencil className="w-3.5 h-3.5" />
+                    Sửa
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="!text-rose-600 !border-rose-200 hover:!bg-rose-50"
+                    onClick={() => handleDeleteSignal(sig)}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Xóa
+                  </Button>
                 </div>
               </div>
             ))}
@@ -588,7 +1015,11 @@ export default function AdminDashboardPage() {
                   <tr key={lic.id} className="hover:bg-slate-50/50 transition-colors">
                     <td className="px-5 py-4 font-mono font-bold text-slate-900">{lic.licenseKey}</td>
                     <td className="px-5 py-4">
-                      {lic.productType === 'INDICATOR' ? (
+                      {lic.productType === 'SIGNAL' ? (
+                        <span className="bg-emerald-100 text-emerald-800 font-extrabold px-2.5 py-0.5 rounded-full text-[10px]">
+                          SIGNAL
+                        </span>
+                      ) : lic.productType === 'INDICATOR' ? (
                         <span className="bg-indigo-100 text-indigo-800 font-extrabold px-2.5 py-0.5 rounded-full text-[10px]">
                           INDICATOR
                         </span>
@@ -671,10 +1102,10 @@ export default function AdminDashboardPage() {
           <div className="flex items-center gap-2">
             <Users className="w-5 h-5 text-amber-600" />
             <h2 className="text-base font-bold text-slate-900">
-              Cấu trúc Doanh thu & Phân tách CSDL (Bot EA vs Indicator)
+              Cấu trúc Doanh thu & Phân tách CSDL (Bot EA vs Indicator vs Signal)
             </h2>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-slate-600">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-600">
             <div className="p-4 rounded-2xl bg-ocean-50/60 border border-ocean-200 space-y-1.5">
               <p className="font-extrabold text-ocean-900 text-sm">1. Dòng sản phẩm Bot EA (Bảng `Bot`)</p>
               <p>• Lưu thông số kiểm thử tự động: <code>winRate</code>, <code>maxDrawdown</code>, <code>profitFactor</code>.</p>
@@ -684,6 +1115,11 @@ export default function AdminDashboardPage() {
               <p className="font-extrabold text-indigo-900 text-sm">2. Dòng sản phẩm Indicator (Bảng `Indicator`)</p>
               <p>• Lưu thông số tín hiệu: <code>category</code>, <code>accuracyRate</code>, <code>isNonRepaint</code>, <code>hasAlert</code>, <code>timeframes</code>.</p>
               <p>• Cấp mã kích hoạt định dạng <code>IND-XXXX-XXXX-XXXX</code> qua trường <code>indicatorId</code>.</p>
+            </div>
+            <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200 space-y-1.5">
+              <p className="font-extrabold text-emerald-900 text-sm">3. Dòng sản phẩm Signal (Bảng `Signal`)</p>
+              <p>• Lưu thông số Live Copy: <code>growthPercent</code>, <code>monthlyAvg</code>, <code>subscribers</code>, <code>riskLevel</code>, <code>brokerServer</code>.</p>
+              <p>• Cấp mã kích hoạt định dạng <code>SIG-XXXX-XXXX-XXXX</code> qua trường <code>signalId</code>.</p>
             </div>
           </div>
         </div>
@@ -701,17 +1137,31 @@ export default function AdminDashboardPage() {
               <div>
                 <span
                   className={`text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full ${
-                    createMode === 'INDICATOR'
-                      ? 'bg-indigo-100 text-indigo-800'
-                      : 'bg-ocean-100 text-ocean-800'
+                    createMode === 'SIGNAL'
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : createMode === 'INDICATOR'
+                        ? 'bg-indigo-100 text-indigo-800'
+                        : 'bg-ocean-100 text-ocean-800'
                   }`}
                 >
-                  {createMode === 'INDICATOR' ? 'Bảng DB: Indicator' : 'Bảng DB: Bot'}
+                  {createMode === 'SIGNAL'
+                    ? 'Bảng DB: Signal'
+                    : createMode === 'INDICATOR'
+                      ? 'Bảng DB: Indicator'
+                      : 'Bảng DB: Bot'}
                 </span>
                 <h3 className="text-lg font-black text-slate-900 mt-1">
-                  {createMode === 'INDICATOR'
-                    ? 'Xuất bản Chỉ báo Kỹ thuật (Indicator) Mới'
-                    : 'Xuất bản Hệ thống Giao dịch (Bot EA) Mới'}
+                  {editingId
+                    ? createMode === 'SIGNAL'
+                      ? 'Chỉnh sửa Kênh Tín hiệu (Signal)'
+                      : createMode === 'INDICATOR'
+                        ? 'Chỉnh sửa Chỉ báo Kỹ thuật (Indicator)'
+                        : 'Chỉnh sửa Hệ thống Giao dịch (Bot EA)'
+                    : createMode === 'SIGNAL'
+                      ? 'Xuất bản Kênh Tín hiệu (Signal) Mới'
+                      : createMode === 'INDICATOR'
+                        ? 'Xuất bản Chỉ báo Kỹ thuật (Indicator) Mới'
+                        : 'Xuất bản Hệ thống Giao dịch (Bot EA) Mới'}
                 </h3>
               </div>
               <button
@@ -725,7 +1175,11 @@ export default function AdminDashboardPage() {
             <form onSubmit={handleCreateProduct} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                  {createMode === 'INDICATOR' ? 'Tên Chỉ báo Indicator *' : 'Tên Bot EA *'}
+                  {createMode === 'SIGNAL'
+                    ? 'Tên Kênh Signal *'
+                    : createMode === 'INDICATOR'
+                      ? 'Tên Chỉ báo Indicator *'
+                      : 'Tên Bot EA *'}
                 </label>
                 <input
                   type="text"
@@ -733,9 +1187,11 @@ export default function AdminDashboardPage() {
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder={
-                    createMode === 'INDICATOR'
-                      ? 'VD: OceanSMC Liquidity Sweep Indicator'
-                      : 'VD: OceanTitan Smart Scalper XAUUSD'
+                    createMode === 'SIGNAL'
+                      ? 'VD: OceanAlpha Gold Institutional Live'
+                      : createMode === 'INDICATOR'
+                        ? 'VD: OceanSMC Liquidity Sweep Indicator'
+                        : 'VD: OceanTitan Smart Scalper XAUUSD'
                   }
                   className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-ocean-600"
                 />
@@ -758,7 +1214,9 @@ export default function AdminDashboardPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Giá bán trọn đời (USD) *
+                    {createMode === 'SIGNAL'
+                      ? 'Phí đăng ký Copy (USD/tháng) *'
+                      : 'Giá bán trọn đời (USD) *'}
                   </label>
                   <input
                     type="number"
@@ -829,6 +1287,110 @@ export default function AdminDashboardPage() {
                       placeholder="VD: 2.15"
                       className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
                     />
+                  </div>
+                </div>
+              ) : createMode === 'SIGNAL' ? (
+                <div className="space-y-3 p-4 rounded-2xl bg-emerald-50/50 border border-emerald-100">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-emerald-900 uppercase mb-1">
+                        Nhóm Signal
+                      </label>
+                      <select
+                        value={signalCategory}
+                        onChange={(e) => setSignalCategory(e.target.value as SignalCategory)}
+                        className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+                      >
+                        <option value="GOLD_SCALPING">Chuyên Vàng (XAUUSD)</option>
+                        <option value="PROPFIRM_SAFE">An toàn Quỹ PropFirm</option>
+                        <option value="SWING_FOREX">Swing Forex G7</option>
+                        <option value="CRYPTO_INDEX">Chỉ số Mỹ & Crypto</option>
+                        <option value="DAY_TRADING">Đánh Phiên Intraday</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-emerald-900 uppercase mb-1">
+                        Mức độ rủi ro
+                      </label>
+                      <select
+                        value={signalRisk}
+                        onChange={(e) => setSignalRisk(e.target.value as SignalRisk)}
+                        className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+                      >
+                        <option value="LOW">Rủi ro Thấp (Low)</option>
+                        <option value="MEDIUM">Rủi ro Vừa (Medium)</option>
+                        <option value="HIGH">Tăng trưởng Mạnh (High)</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-emerald-900 uppercase mb-1">
+                        Sàn gốc (Broker)
+                      </label>
+                      <input
+                        type="text"
+                        value={brokerServer}
+                        onChange={(e) => setBrokerServer(e.target.value)}
+                        placeholder="Exness-MT5Real"
+                        className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-emerald-900 uppercase mb-1">
+                        Tăng trưởng (%)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        value={growthPercent}
+                        onChange={(e) => setGrowthPercent(e.target.value)}
+                        placeholder="VD: 348.5"
+                        className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-emerald-900 uppercase mb-1">
+                        TB Tháng (%)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        value={monthlyAvg}
+                        onChange={(e) => setMonthlyAvg(e.target.value)}
+                        placeholder="VD: 14.6"
+                        className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-emerald-900 uppercase mb-1">
+                        Max DD (%)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        value={maxDrawdown}
+                        onChange={(e) => setMaxDrawdown(e.target.value)}
+                        placeholder="VD: 8.4"
+                        className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-emerald-900 uppercase mb-1">
+                        Vốn tối thiểu ($)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={minDeposit}
+                        onChange={(e) => setMinDeposit(e.target.value)}
+                        placeholder="VD: 300"
+                        className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+                      />
+                    </div>
                   </div>
                 </div>
               ) : (
@@ -949,12 +1511,20 @@ export default function AdminDashboardPage() {
                   type="submit"
                   variant="primary"
                   className={`flex-1 ${
-                    createMode === 'INDICATOR' ? '!bg-indigo-600 hover:!bg-indigo-700' : ''
+                    createMode === 'SIGNAL'
+                      ? '!bg-emerald-600 hover:!bg-emerald-700'
+                      : createMode === 'INDICATOR'
+                        ? '!bg-indigo-600 hover:!bg-indigo-700'
+                        : ''
                   }`}
                 >
-                  {createMode === 'INDICATOR'
-                    ? 'Xuất bản vào Danh sách Indicator'
-                    : 'Xuất bản vào Danh sách Bot EA'}
+                  {editingId
+                    ? 'Lưu thay đổi cập nhật'
+                    : createMode === 'SIGNAL'
+                      ? 'Xuất bản vào Danh sách Signal'
+                      : createMode === 'INDICATOR'
+                        ? 'Xuất bản vào Danh sách Indicator'
+                        : 'Xuất bản vào Danh sách Bot EA'}
                 </Button>
                 <Button type="button" variant="ghost" onClick={() => setCreateMode(null)}>
                   Hủy

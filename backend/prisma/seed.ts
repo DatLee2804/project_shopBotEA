@@ -4,8 +4,11 @@ import {
   Platform,
   ProductType,
   IndicatorCategory,
+  SignalCategory,
+  SignalRisk,
   BotStatus,
   IndicatorStatus,
+  SignalStatus,
   OrderStatus,
 } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
@@ -27,6 +30,7 @@ async function main() {
   await prisma.review.deleteMany({});
   await prisma.license.deleteMany({});
   await prisma.order.deleteMany({});
+  await prisma.signal.deleteMany({});
   await prisma.indicator.deleteMany({});
   await prisma.bot.deleteMany({});
   await prisma.user.deleteMany({});
@@ -324,7 +328,184 @@ async function main() {
   });
 
   // =========================================================================
-  // PHẦN 3: ORDER & LICENSE MẪU CHO CẢ BOT EA VÀ INDICATOR
+  // PHẦN 2.5: BẢNG SIGNAL (6 Tín hiệu Giao dịch Thực chiến & Copy Trade)
+  // =========================================================================
+  const sig1 = await prisma.signal.create({
+    data: {
+      title: 'OceanAlpha Gold Institutional Live',
+      slug: 'oceanalpha-gold-institutional-live',
+      shortDesc: 'Tài khoản Live thực chiến XAUUSD +348% sau 52 tuần, sao chép lệnh tự động độ trễ mili-giây',
+      description:
+        'Tín hiệu giao dịch Vàng (XAUUSD) từ bàn giao dịch chính thức của OceanEA trên tài khoản ECN Raw Spread. Mỗi lệnh đều có Stop Loss cứng tối đa 1.2% Equity, tuyệt đối không gồng lỗ qua tuần, tự động đồng bộ khối lượng theo tỷ lệ vốn tài khoản người copy.',
+      price: 39.0,
+      platform: Platform.MT5,
+      version: 'Live-v3.0',
+      fileKey: 'signals/oceanalpha-gold/oceanea_copier_v3.ex5',
+      demoFileKey: 'signals/oceanalpha-gold/oceanea_copier_demo.ex5',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1640340434855-6084b1f4901c?auto=format&fit=crop&w=600&q=80',
+      category: SignalCategory.GOLD_SCALPING,
+      growthPercent: 348.5,
+      monthlyAvg: 14.6,
+      maxDrawdown: 8.4,
+      winRate: 79.2,
+      profitFactor: 2.54,
+      subscribers: 214,
+      weeksActive: 52,
+      riskLevel: SignalRisk.LOW,
+      brokerServer: 'ICMarketsSC-MT5-4',
+      minDeposit: 300,
+      status: SignalStatus.APPROVED,
+      sellerId: admin.id,
+    },
+  });
+
+  await prisma.signal.create({
+    data: {
+      title: 'Pacific PropFirm Steady Growth 5%',
+      slug: 'pacific-propfirm-steady-growth',
+      shortDesc: 'Tín hiệu tăng trưởng bền vững chuyên nuôi tài khoản quỹ FTMO & The5ers với Max DD chỉ 3.8%',
+      description:
+        'Chiến lược Swing kết hợp Intraday trên EURUSD, GBPUSD và XAUUSD với kỷ luật quản lý rủi ro chuẩn tổ chức. Giới hạn tối đa 2 lệnh cùng lúc, rủi ro 0.4%/lệnh giúp tài khoản quỹ tăng trưởng đều 5-8%/tháng.',
+      price: 49.0,
+      platform: Platform.BOTH,
+      version: 'Live-v2.4',
+      fileKey: 'signals/pacific-propfirm/oceanea_copier_v2.4.ex5',
+      demoFileKey: 'signals/pacific-propfirm/oceanea_copier_demo.ex5',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1559526324-4b87b5e36e44?auto=format&fit=crop&w=600&q=80',
+      category: SignalCategory.PROPFIRM_SAFE,
+      growthPercent: 186.2,
+      monthlyAvg: 7.8,
+      maxDrawdown: 3.8,
+      winRate: 83.5,
+      profitFactor: 2.88,
+      subscribers: 329,
+      weeksActive: 64,
+      riskLevel: SignalRisk.LOW,
+      brokerServer: 'FTMO-Server3',
+      minDeposit: 500,
+      status: SignalStatus.APPROVED,
+      sellerId: admin.id,
+    },
+  });
+
+  await prisma.signal.create({
+    data: {
+      title: 'Atlantic Major Forex Swing Master',
+      slug: 'atlantic-major-forex-swing-master',
+      shortDesc: 'Tín hiệu đánh sóng H4/D1 các cặp tiền chính G7, giữ lệnh 1-3 ngày, không lo trượt giá sàn',
+      description:
+        'Phù hợp với mọi loại tài khoản Standard và ECN nhờ biên độ chốt lời rộng 80-180 pips/lệnh nên không bị ảnh hưởng bởi chênh lệch Spread giữa các sàn. Tự động copy 24/5 qua EA Copier hoặc MQL5 Signals.',
+      price: 30.0,
+      platform: Platform.BOTH,
+      version: 'Live-v1.9',
+      fileKey: 'signals/atlantic-swing/oceanea_copier_v1.9.ex4',
+      demoFileKey: 'signals/atlantic-swing/oceanea_copier_demo.ex4',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=600&q=80',
+      category: SignalCategory.SWING_FOREX,
+      growthPercent: 224.0,
+      monthlyAvg: 10.2,
+      maxDrawdown: 10.5,
+      winRate: 74.8,
+      profitFactor: 2.21,
+      subscribers: 142,
+      weeksActive: 45,
+      riskLevel: SignalRisk.LOW,
+      brokerServer: 'Exness-MT5Real9',
+      minDeposit: 200,
+      status: SignalStatus.APPROVED,
+      sellerId: admin.id,
+    },
+  });
+
+  await prisma.signal.create({
+    data: {
+      title: 'Tokyo-London Session Breakout Free',
+      slug: 'tokyo-london-session-breakout-free',
+      shortDesc: 'Tín hiệu cộng đồng miễn phí săn nhịp bứt phá đầu phiên Âu trên GBPUSD & EURJPY',
+      description:
+        'Kênh tín hiệu miễn phí từ OceanEA giúp khách hàng mới trải nghiệm tốc độ sao chép lệnh tự động của hệ thống OceanEA Copier trước khi nâng cấp lên các kênh VIP.',
+      price: 0.0,
+      platform: Platform.MT4,
+      version: 'Live-v1.2',
+      fileKey: 'signals/tokyo-london-free/oceanea_copier_free.ex4',
+      demoFileKey: 'signals/tokyo-london-free/oceanea_copier_demo.ex4',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1590283603385-17ffb3a7f29f?auto=format&fit=crop&w=600&q=80',
+      category: SignalCategory.DAY_TRADING,
+      growthPercent: 94.5,
+      monthlyAvg: 6.4,
+      maxDrawdown: 11.2,
+      winRate: 71.0,
+      profitFactor: 1.85,
+      subscribers: 485,
+      weeksActive: 30,
+      riskLevel: SignalRisk.MEDIUM,
+      brokerServer: 'XMGlobal-MT4-2',
+      minDeposit: 100,
+      status: SignalStatus.APPROVED,
+      sellerId: admin.id,
+    },
+  });
+
+  await prisma.signal.create({
+    data: {
+      title: 'Nasdaq100 & BTC Momentum Pulse',
+      slug: 'nasdaq100-btc-momentum-pulse',
+      shortDesc: 'Tín hiệu chuyên đánh chỉ số Mỹ US100 (Nasdaq) và Bitcoin phiên Mỹ với biên lợi nhuận cao',
+      description:
+        'Tập trung giao dịch 2 tiếng đầu phiên New York (20:30 - 22:30 giờ VN) khi thanh khoản US100 và BTCUSD bùng nổ mạnh nhất. Sử dụng Trailing Stop dương khóa lợi nhuận tức thì.',
+      price: 45.0,
+      platform: Platform.MT5,
+      version: 'Live-v2.1',
+      fileKey: 'signals/nasdaq-btc-pulse/oceanea_copier_v2.1.ex5',
+      demoFileKey: 'signals/nasdaq-btc-pulse/oceanea_copier_demo.ex5',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1639762681485-074b7f938ba0?auto=format&fit=crop&w=600&q=80',
+      category: SignalCategory.CRYPTO_INDEX,
+      growthPercent: 412.8,
+      monthlyAvg: 18.5,
+      maxDrawdown: 15.6,
+      winRate: 76.4,
+      profitFactor: 2.32,
+      subscribers: 168,
+      weeksActive: 38,
+      riskLevel: SignalRisk.MEDIUM,
+      brokerServer: 'Pepperstone-MT5-Live01',
+      minDeposit: 300,
+      status: SignalStatus.APPROVED,
+      sellerId: admin.id,
+    },
+  });
+
+  await prisma.signal.create({
+    data: {
+      title: 'Poseidon High-Yield Gold Blitz',
+      slug: 'poseidon-high-yield-gold-blitz',
+      shortDesc: 'Tín hiệu lướt sóng ngắn XAUUSD tần suất cao dành cho nhà đầu tư ưa thích tăng trưởng mạnh',
+      description:
+        'Chiến lược Intraday Scalping đa phiên Á - Âu - Mỹ trên XAUUSD. Khuyến nghị rút lãi định kỳ hàng tuần để bảo toàn vốn gốc và tối ưu lãi kép.',
+      price: 55.0,
+      platform: Platform.MT5,
+      version: 'Live-v2.8',
+      fileKey: 'signals/poseidon-blitz/oceanea_copier_v2.8.ex5',
+      demoFileKey: 'signals/poseidon-blitz/oceanea_copier_demo.ex5',
+      thumbnailUrl: 'https://images.unsplash.com/photo-1526304640581-d334cdbbf45e?auto=format&fit=crop&w=600&q=80',
+      category: SignalCategory.GOLD_SCALPING,
+      growthPercent: 528.4,
+      monthlyAvg: 24.2,
+      maxDrawdown: 19.4,
+      winRate: 77.9,
+      profitFactor: 2.18,
+      subscribers: 195,
+      weeksActive: 41,
+      riskLevel: SignalRisk.HIGH,
+      brokerServer: 'Exness-MT5Real15',
+      minDeposit: 500,
+      status: SignalStatus.APPROVED,
+      sellerId: admin.id,
+    },
+  });
+
+  // =========================================================================
+  // PHẦN 3: ORDER & LICENSE MẪU CHO CẢ BOT EA, INDICATOR VÀ SIGNAL
   // =========================================================================
   await prisma.order.create({
     data: {
@@ -396,9 +577,44 @@ async function main() {
     },
   });
 
+  await prisma.order.create({
+    data: {
+      userId: buyer.id,
+      productType: ProductType.SIGNAL,
+      signalId: sig1.id,
+      amount: 39.0,
+      status: OrderStatus.COMPLETED,
+      paymentMethod: 'VIETQR',
+      transactionId: 'TXN-SIG-DEMO-2026-003',
+    },
+  });
+
+  await prisma.license.create({
+    data: {
+      licenseKey: 'SIG-DEMO-2026-7777',
+      userId: buyer.id,
+      productType: ProductType.SIGNAL,
+      signalId: sig1.id,
+      mtAccountNo: '21008899',
+      resetCount: 0,
+      isActive: true,
+      expiresAt: new Date('2027-12-31T23:59:59Z'),
+    },
+  });
+
+  await prisma.review.create({
+    data: {
+      userId: buyer.id,
+      productType: ProductType.SIGNAL,
+      signalId: sig1.id,
+      rating: 5,
+      comment: 'Copy tín hiệu rất sát tài khoản gốc, lệnh khớp dưới 100ms, lợi nhuận tháng vừa rồi đạt +13.8%!',
+    },
+  });
+
   console.log('OceanEA seed completed successfully!');
-  console.log('Seeded 6 Bot EAs (table Bot) & 6 Indicators (table Indicator).');
-  console.log('Sample Bot License: EA-DEMO-2026-8888 | Sample Indicator License: IND-DEMO-2026-9999');
+  console.log('Seeded 6 Bot EAs (Bot), 6 Indicators (Indicator) & 6 Signals (Signal).');
+  console.log('Sample Keys: EA-DEMO-2026-8888 | IND-DEMO-2026-9999 | SIG-DEMO-2026-7777');
 }
 
 main()

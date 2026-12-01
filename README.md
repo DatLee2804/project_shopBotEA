@@ -22,6 +22,9 @@ npm run db:seed
 npm run start:dev
 ```
 
+- **REST API Base URL:** `http://localhost:4000/api/v1`
+- **Swagger UI (Test CRUD):** `http://localhost:4000/api/docs`
+
 ### 2. Frontend (`http://localhost:3000`)
 
 ```bash
@@ -35,3 +38,4 @@ npm run dev
 
 - **Admin:** `admin@oceanea.com` / `Password@123`
 - **Trader (Khách hàng):** `trader@oceanea.com` / `Password@123`
+

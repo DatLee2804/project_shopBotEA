@@ -22,6 +22,7 @@ enum Platform {
 enum ProductType {
   BOT_EA
   INDICATOR
+  SIGNAL
 }
 
 enum IndicatorCategory {
@@ -32,6 +33,20 @@ enum IndicatorCategory {
   MULTI_TIMEFRAME
 }
 
+enum SignalCategory {
+  GOLD_SCALPING
+  SWING_FOREX
+  PROPFIRM_SAFE
+  CRYPTO_INDEX
+  DAY_TRADING
+}
+
+enum SignalRisk {
+  LOW
+  MEDIUM
+  HIGH
+}
+
 enum BotStatus {
   PENDING
   APPROVED
@@ -39,6 +54,12 @@ enum BotStatus {
 }
 
 enum IndicatorStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum SignalStatus {
   PENDING
   APPROVED
   REJECTED
@@ -64,6 +85,7 @@ model User {
 
   bots         Bot[]
   indicators   Indicator[]
+  signals      Signal[]
   orders       Order[]
   licenses     License[]
   reviews      Review[]
@@ -135,6 +157,47 @@ model Indicator {
   @@index([sellerId])
 }
 
+/// Bảng sản phẩm 3: Tín hiệu giao dịch thực chiến & Copy Trade (Trading Signal)
+model Signal {
+  id            String         @id @default(uuid())
+  title         String
+  slug          String         @unique
+  shortDesc     String         @db.VarChar(255)
+  description   String         @db.Text
+  price         Decimal        @db.Decimal(10, 2)
+  platform      Platform       @default(MT5)
+  version       String         @default("1.0.0")
+  fileKey       String         @default("signals/copier/oceanea_signal_copier.ex5")
+  demoFileKey   String?
+  thumbnailUrl  String?
+
+  /// Thông số đặc thù riêng của Signal (Tăng trưởng Live, Subscribers, Rủi ro, Sàn gốc)
+  category      SignalCategory @default(GOLD_SCALPING)
+  growthPercent Float          @default(0)
+  monthlyAvg    Float          @default(0)
+  maxDrawdown   Float          @default(0)
+  winRate       Float          @default(0)
+  profitFactor  Float          @default(0)
+  subscribers   Int            @default(0)
+  weeksActive   Int            @default(1)
+  riskLevel     SignalRisk     @default(LOW)
+  brokerServer  String         @default("Exness-MT5Real")
+  minDeposit    Float          @default(200)
+  status        SignalStatus   @default(APPROVED)
+
+  sellerId      String
+  seller        User           @relation(fields: [sellerId], references: [id])
+
+  orders        Order[]
+  licenses      License[]
+  reviews       Review[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([status, platform, category])
+  @@index([sellerId])
+}
+
 model Order {
   id            String      @id @default(uuid())
   userId        String
@@ -145,6 +208,8 @@ model Order {
   bot           Bot?        @relation(fields: [botId], references: [id])
   indicatorId   String?
   indicator     Indicator?  @relation(fields: [indicatorId], references: [id])
+  signalId      String?
+  signal        Signal?     @relation(fields: [signalId], references: [id])
 
   amount        Decimal     @db.Decimal(10, 2)
   status        OrderStatus @default(PENDING)
@@ -167,6 +232,8 @@ model License {
   bot           Bot?        @relation(fields: [botId], references: [id])
   indicatorId   String?
   indicator     Indicator?  @relation(fields: [indicatorId], references: [id])
+  signalId      String?
+  signal        Signal?     @relation(fields: [signalId], references: [id])
 
   mtAccountNo   String?
   resetCount    Int         @default(0)
@@ -191,9 +258,12 @@ model Review {
   bot         Bot?        @relation(fields: [botId], references: [id])
   indicatorId String?
   indicator   Indicator?  @relation(fields: [indicatorId], references: [id])
+  signalId    String?
+  signal      Signal?     @relation(fields: [signalId], references: [id])
 
   createdAt   DateTime    @default(now())
 
   @@unique([userId, botId])
   @@unique([userId, indicatorId])
+  @@unique([userId, signalId])
 }

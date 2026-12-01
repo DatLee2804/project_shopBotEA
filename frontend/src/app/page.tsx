@@ -2,12 +2,15 @@ import React, { Suspense } from 'react';
 import Link from 'next/link';
 import { BotCard } from '@/components/BotCard';
 import { IndicatorCard } from '@/components/IndicatorCard';
+import { SignalCard } from '@/components/SignalCard';
 import { FilterBar } from '@/components/FilterBar';
-import { Bot, Indicator, IndicatorCategory } from '@/types';
+import { Bot, Indicator, IndicatorCategory, Signal, SignalCategory } from '@/types';
 import {
   fallbackBots,
   fallbackIndicators,
+  fallbackSignals,
   INDICATOR_CATEGORY_LABELS,
+  SIGNAL_CATEGORY_LABELS,
 } from '@/lib/fallback-data';
 import {
   Sparkles,
@@ -16,8 +19,10 @@ import {
   Zap,
   Bot as BotIcon,
   Activity,
+  Radio,
   CheckCircle2,
   BellRing,
+  Users,
 } from 'lucide-react';
 
 interface HomePageProps {
@@ -27,6 +32,7 @@ interface HomePageProps {
     platform?: string;
     minWinRate?: string;
     category?: string;
+    signalCategory?: string;
     sort?: string;
   };
 }
@@ -124,6 +130,51 @@ function filterLocalIndicators(params: HomePageProps['searchParams']): Indicator
   return list;
 }
 
+async function getSignals(params: HomePageProps['searchParams']): Promise<Signal[]> {
+  try {
+    const url = new URL(`${getBaseApi()}/signals`);
+    if (params.search) url.searchParams.set('search', params.search);
+    if (params.platform && params.platform !== 'ALL') url.searchParams.set('platform', params.platform);
+    if (params.signalCategory && params.signalCategory !== 'ALL') {
+      url.searchParams.set('category', params.signalCategory);
+    }
+    if (params.sort) url.searchParams.set('sort', params.sort);
+
+    const res = await fetch(url.toString(), {
+      next: { revalidate: 10 },
+      signal: AbortSignal.timeout(1500),
+    });
+    if (!res.ok) throw new Error('Backend signals unavailable');
+    const json = await res.json();
+    if (Array.isArray(json.data) && json.data.length > 0) return json.data;
+    return filterLocalSignals(params);
+  } catch {
+    return filterLocalSignals(params);
+  }
+}
+
+function filterLocalSignals(params: HomePageProps['searchParams']): Signal[] {
+  let list = [...fallbackSignals];
+  if (params.search) {
+    const q = params.search.toLowerCase();
+    list = list.filter(
+      (sig) => sig.title.toLowerCase().includes(q) || sig.shortDesc.toLowerCase().includes(q),
+    );
+  }
+  if (params.platform && params.platform !== 'ALL') {
+    list = list.filter((sig) => sig.platform === params.platform || sig.platform === 'BOTH');
+  }
+  if (params.signalCategory && params.signalCategory !== 'ALL') {
+    list = list.filter((sig) => sig.category === params.signalCategory);
+  }
+  if (params.sort === 'price_asc') {
+    list.sort((a, b) => Number(a.price) - Number(b.price));
+  } else if (params.sort === 'popular') {
+    list.sort((a, b) => b.growthPercent - a.growthPercent);
+  }
+  return list;
+}
+
 function buildCategoryHref(
   currentParams: HomePageProps['searchParams'],
   categoryValue: string,
@@ -133,23 +184,44 @@ function buildCategoryHref(
   if (currentParams.search) qs.set('search', currentParams.search);
   if (currentParams.platform) qs.set('platform', currentParams.platform);
   if (currentParams.minWinRate) qs.set('minWinRate', currentParams.minWinRate);
+  if (currentParams.signalCategory) qs.set('signalCategory', currentParams.signalCategory);
   if (currentParams.sort) qs.set('sort', currentParams.sort);
   if (categoryValue !== 'ALL') qs.set('category', categoryValue);
   const query = qs.toString();
   return query ? `/?${query}#indicators-section` : '/#indicators-section';
 }
 
+function buildSignalCategoryHref(
+  currentParams: HomePageProps['searchParams'],
+  signalCategoryValue: string,
+): string {
+  const qs = new URLSearchParams();
+  if (currentParams.type) qs.set('type', currentParams.type);
+  if (currentParams.search) qs.set('search', currentParams.search);
+  if (currentParams.platform) qs.set('platform', currentParams.platform);
+  if (currentParams.minWinRate) qs.set('minWinRate', currentParams.minWinRate);
+  if (currentParams.category) qs.set('category', currentParams.category);
+  if (currentParams.sort) qs.set('sort', currentParams.sort);
+  if (signalCategoryValue !== 'ALL') qs.set('signalCategory', signalCategoryValue);
+  const query = qs.toString();
+  return query ? `/?${query}#signals-section` : '/#signals-section';
+}
+
 export default async function HomePage({ searchParams }: HomePageProps) {
   const activeType = searchParams.type || 'ALL';
   const showBots = activeType === 'ALL' || activeType === 'BOT_EA';
   const showIndicators = activeType === 'ALL' || activeType === 'INDICATOR';
+  const showSignals = activeType === 'ALL' || activeType === 'SIGNAL';
 
-  const [bots, indicators] = await Promise.all([
+  const [bots, indicators, signals] = await Promise.all([
     showBots ? getBots(searchParams) : Promise.resolve([]),
     showIndicators ? getIndicators(searchParams) : Promise.resolve([]),
+    showSignals ? getSignals(searchParams) : Promise.resolve([]),
   ]);
 
   const selectedCategory = searchParams.category || 'ALL';
+  const selectedSignalCategory = searchParams.signalCategory || 'ALL';
+
   const indicatorCategories: Array<{ label: string; value: 'ALL' | IndicatorCategory }> = [
     { label: 'Tất cả chỉ báo', value: 'ALL' },
     { label: INDICATOR_CATEGORY_LABELS.SMC_ICT, value: 'SMC_ICT' },
@@ -159,29 +231,40 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     { label: INDICATOR_CATEGORY_LABELS.MULTI_TIMEFRAME, value: 'MULTI_TIMEFRAME' },
   ];
 
+  const signalCategories: Array<{ label: string; value: 'ALL' | SignalCategory }> = [
+    { label: 'Tất cả tín hiệu', value: 'ALL' },
+    { label: SIGNAL_CATEGORY_LABELS.GOLD_SCALPING, value: 'GOLD_SCALPING' },
+    { label: SIGNAL_CATEGORY_LABELS.PROPFIRM_SAFE, value: 'PROPFIRM_SAFE' },
+    { label: SIGNAL_CATEGORY_LABELS.SWING_FOREX, value: 'SWING_FOREX' },
+    { label: SIGNAL_CATEGORY_LABELS.CRYPTO_INDEX, value: 'CRYPTO_INDEX' },
+    { label: SIGNAL_CATEGORY_LABELS.DAY_TRADING, value: 'DAY_TRADING' },
+  ];
+
   return (
     <div className="min-h-screen">
       {/* Hero Banner Section */}
       <section className="relative overflow-hidden bg-gradient-to-b from-ocean-100 via-ocean-50 to-canvas py-14 sm:py-18 border-b border-ocean-100/60">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div className="max-w-3xl">
+          <div className="max-w-5xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-ocean-100 text-ocean-900 border border-ocean-300 text-xs font-semibold mb-5 shadow-sm">
               <Sparkles className="w-3.5 h-3.5 text-ocean-600" />
               Sản phẩm Chính thức & Độc quyền Công ty OceanEA
             </div>
             <h1 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight leading-tight mb-4">
-              Hệ sinh thái <span className="text-ocean-600">Bot EA Tự động</span> &{' '}
-              <span className="text-indigo-600">Chỉ báo Indicator</span>
+              Hệ sinh thái <span className="text-ocean-600">Bot EA</span>,{' '}
+              <span className="text-indigo-600">Indicator</span> &{' '}
+              <span className="text-emerald-600">Signal Copy Trade</span>
             </h1>
-            <p className="text-base sm:text-lg text-slate-600 mb-7 leading-relaxed">
-              Hai dòng sản phẩm chuyên biệt dành riêng cho Trader MT4/MT5: Hệ thống{' '}
-              <strong className="text-slate-800">Bot EA giao dịch tự động</strong> và bộ{' '}
-              <strong className="text-slate-800">Indicator phân tích tín hiệu Non-Repaint</strong>.
-              Hỗ trợ mua đứt trọn đời hoặc thuê theo tháng, cấp License Key kích hoạt tức thì.
+            <p className="text-base sm:text-lg text-slate-600 mb-7 leading-relaxed max-w-3xl">
+              Ba dòng giải pháp chuyên biệt dành cho Trader MT4/MT5: Hệ thống{' '}
+              <strong className="text-slate-800">Bot EA tự động</strong>, bộ{' '}
+              <strong className="text-slate-800">Indicator tín hiệu Non-Repaint</strong> và kênh{' '}
+              <strong className="text-slate-800">Signal sao chép tài khoản thực chiến</strong>.
+              Cấp mã License kích hoạt tức thì.
             </p>
 
-            {/* Quick Section Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-7">
+            {/* Quick 3-Section Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 mb-7">
               <a
                 href="#bots-section"
                 className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-white/90 hover:bg-white border border-ocean-200 shadow-sm hover:shadow-md transition-all group"
@@ -194,7 +277,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
                     Dòng 1: Bot EA Tự động
                   </p>
                   <p className="text-xs text-slate-500">
-                    Tự động vào/thoát lệnh, quản lý vốn, mã License <code className="font-mono text-ocean-700">EA-...</code>
+                    Tự động vào/thoát lệnh, mã License <code className="font-mono text-ocean-700">EA-...</code>
                   </p>
                 </div>
               </a>
@@ -211,13 +294,30 @@ export default async function HomePage({ searchParams }: HomePageProps) {
                     Dòng 2: Indicator Kỹ thuật
                   </p>
                   <p className="text-xs text-slate-500">
-                    SMC, Volume, Tín hiệu Non-Repaint + Alert, mã License <code className="font-mono text-indigo-700">IND-...</code>
+                    SMC, Volume, Non-Repaint, mã License <code className="font-mono text-indigo-700">IND-...</code>
+                  </p>
+                </div>
+              </a>
+
+              <a
+                href="#signals-section"
+                className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-white/90 hover:bg-white border border-emerald-200 shadow-sm hover:shadow-md transition-all group"
+              >
+                <div className="w-11 h-11 rounded-xl bg-emerald-600 text-white flex items-center justify-center flex-shrink-0 shadow-sm group-hover:scale-105 transition-transform">
+                  <Radio className="w-5 h-5" />
+                </div>
+                <div>
+                  <p className="text-sm font-extrabold text-slate-900 group-hover:text-emerald-600 transition-colors">
+                    Dòng 3: Signal Copy Trade
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    Sao chép tài khoản Live, mã License <code className="font-mono text-emerald-700">SIG-...</code>
                   </p>
                 </div>
               </a>
             </div>
 
-            <div className="grid grid-cols-3 gap-4 pt-4 border-t border-ocean-200/60">
+            <div className="grid grid-cols-3 gap-4 pt-4 border-t border-ocean-200/60 max-w-3xl">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center text-emerald-700">
                   <ShieldCheck className="w-4 h-4" />
@@ -233,8 +333,8 @@ export default async function HomePage({ searchParams }: HomePageProps) {
                   <Zap className="w-4 h-4" />
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-slate-800">Cấp Key riêng biệt</p>
-                  <p className="text-[11px] text-slate-500">EA Key & Indicator Key</p>
+                  <p className="text-xs font-bold text-slate-800">3 Mã Key Độc Lập</p>
+                  <p className="text-[11px] text-slate-500">EA • IND • SIG Key</p>
                 </div>
               </div>
 
@@ -380,6 +480,86 @@ export default async function HomePage({ searchParams }: HomePageProps) {
               <div className="text-center py-14 bg-white rounded-2xl border border-slate-200">
                 <p className="text-slate-500 text-sm">
                   Không tìm thấy Indicator nào phù hợp với bộ lọc hiện tại.
+                </p>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* ================================================================ */}
+        {/* SECTION 3: DANH SÁCH SIGNAL (LIVE COPY TRADING SIGNALS)          */}
+        {/* ================================================================ */}
+        {showSignals && (
+          <section
+            id="signals-section"
+            className="scroll-mt-24 rounded-3xl bg-gradient-to-b from-emerald-50/60 via-white to-white border border-emerald-200/80 p-6 sm:p-8 shadow-sm"
+          >
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6 pb-5 border-b border-emerald-100">
+              <div className="flex items-start gap-3.5">
+                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-900 flex items-center justify-center text-white shadow-md flex-shrink-0">
+                  <Radio className="w-6 h-6 text-emerald-100" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h2 className="text-2xl font-black text-slate-900 tracking-tight">
+                      Danh sách Signal
+                    </h2>
+                    <span className="text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+                      Sao chép Giao dịch Thực chiến
+                    </span>
+                  </div>
+                  <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                    Tìm thấy <strong>{signals.length}</strong> kênh tín hiệu tài khoản Live đã xác thực, tự động sao chép lệnh sang tài khoản MT4/MT5 của bạn với độ trễ mili-giây
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  100% Tài khoản Real Live
+                </span>
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 px-3 py-1.5 rounded-xl">
+                  <Users className="w-3.5 h-3.5 text-teal-600" />
+                  Tự động cân bằng tỷ lệ Lot
+                </span>
+              </div>
+            </div>
+
+            {/* Signal Category Sub-filter Pills */}
+            <div className="flex flex-wrap items-center gap-2 mb-7">
+              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider mr-1">
+                Nhóm tín hiệu:
+              </span>
+              {signalCategories.map((cat) => {
+                const isCatActive = selectedSignalCategory === cat.value;
+                return (
+                  <Link
+                    key={cat.value}
+                    href={buildSignalCategoryHref(searchParams, cat.value)}
+                    scroll={false}
+                    className={`text-xs font-semibold px-3.5 py-1.5 rounded-full transition-all ${
+                      isCatActive
+                        ? 'bg-emerald-600 text-white shadow-sm'
+                        : 'bg-white text-slate-600 border border-slate-200 hover:border-emerald-300 hover:text-emerald-700'
+                    }`}
+                  >
+                    {cat.label}
+                  </Link>
+                );
+              })}
+            </div>
+
+            {signals.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {signals.map((signal) => (
+                  <SignalCard key={signal.id} signal={signal} />
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-14 bg-white rounded-2xl border border-slate-200">
+                <p className="text-slate-500 text-sm">
+                  Không tìm thấy kênh Signal nào phù hợp với bộ lọc hiện tại.
                 </p>
               </div>
             )}
