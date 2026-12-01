@@ -34,6 +34,13 @@ import {
   inquiriesApi,
   usersApi,
 } from '@/lib/api-client';
+import {
+  CommunityLink,
+  CommunityPlatform,
+  DEFAULT_COMMUNITY_LINKS,
+  loadCommunityLinks,
+  saveCommunityLinks,
+} from '@/lib/community-links';
 import { useAuthStore } from '@/store/useAuthStore';
 import {
   LayoutDashboard,
@@ -194,6 +201,18 @@ export default function AdminDashboardPage() {
     'Phòng Kỹ thuật & Tư vấn sản phẩm chính hãng OceanEA Official Store',
   );
   const [savingProfile, setSavingProfile] = useState(false);
+
+  // Community Bio Links Management State
+  const [communityLinks, setCommunityLinks] = useState<CommunityLink[]>(DEFAULT_COMMUNITY_LINKS);
+  const [newLinkPlatform, setNewLinkPlatform] = useState<CommunityPlatform>('TELEGRAM');
+  const [newLinkTitle, setNewLinkTitle] = useState('');
+  const [newLinkSubtitle, setNewLinkSubtitle] = useState('');
+  const [newLinkUrl, setNewLinkUrl] = useState('');
+  const [newLinkBadge, setNewLinkBadge] = useState('');
+
+  useEffect(() => {
+    setCommunityLinks(loadCommunityLinks());
+  }, []);
 
   useEffect(() => {
     if (user?.fullName) {
@@ -1558,6 +1577,165 @@ export default function AdminDashboardPage() {
                     Lưu thông tin Admin
                   </Button>
                 </form>
+              </div>
+
+              {/* Community Bio Links Manager */}
+              <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                  <div>
+                    <h3 className="text-base font-black text-slate-900">
+                      Quản lý Link trang Cộng đồng Hỗ trợ (Bio Links)
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Thêm, sửa hoặc xóa đường dẫn Telegram, Zalo, YouTube, TikTok hiển thị tại trang{' '}
+                      <Link href="/community" className="text-ocean-600 font-bold underline">
+                        /community
+                      </Link>
+                      .
+                    </p>
+                  </div>
+                  <Link href="/community" target="_blank">
+                    <Button variant="outline" size="sm">
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      Mở trang Cộng đồng
+                    </Button>
+                  </Link>
+                </div>
+
+                {/* Current Community Links */}
+                <div className="space-y-2.5">
+                  {communityLinks.map((link) => (
+                    <div
+                      key={link.id}
+                      className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="flex-1 min-w-0 space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-slate-900 text-white">
+                            {link.platform}
+                          </span>
+                          <span className="text-xs font-bold text-slate-900">{link.title}</span>
+                          {link.badge && (
+                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-ocean-50 text-ocean-700">
+                              {link.badge}
+                            </span>
+                          )}
+                        </div>
+                        <input
+                          type="url"
+                          value={link.url}
+                          onChange={(e) => {
+                            const updated = communityLinks.map((item) =>
+                              item.id === link.id ? { ...item, url: e.target.value } : item,
+                            );
+                            setCommunityLinks(updated);
+                            saveCommunityLinks(updated);
+                          }}
+                          className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-ocean-600"
+                        />
+                      </div>
+
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="!text-rose-600 !border-rose-200 hover:!bg-rose-50 flex-shrink-0"
+                        onClick={() => {
+                          const updated = communityLinks.filter((item) => item.id !== link.id);
+                          setCommunityLinks(updated);
+                          saveCommunityLinks(updated);
+                          setToastMsg({ type: 'success', message: 'Đã xóa link cộng đồng!' });
+                        }}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        Xóa
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Add New Community Link */}
+                <div className="p-4 rounded-2xl bg-ocean-50/50 border border-ocean-200/80 space-y-3">
+                  <p className="text-xs font-black uppercase text-ocean-900">
+                    + Thêm kênh Cộng đồng mới
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <select
+                      value={newLinkPlatform}
+                      onChange={(e) => setNewLinkPlatform(e.target.value as CommunityPlatform)}
+                      className="px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl"
+                    >
+                      <option value="TELEGRAM">Telegram</option>
+                      <option value="ZALO">Zalo</option>
+                      <option value="YOUTUBE">YouTube</option>
+                      <option value="TIKTOK">TikTok</option>
+                      <option value="OTHER">Kênh khác</option>
+                    </select>
+                    <input
+                      type="text"
+                      value={newLinkTitle}
+                      onChange={(e) => setNewLinkTitle(e.target.value)}
+                      placeholder="Tên nhóm / kênh *"
+                      className="px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl"
+                    />
+                    <input
+                      type="text"
+                      value={newLinkBadge}
+                      onChange={(e) => setNewLinkBadge(e.target.value)}
+                      placeholder="Nhãn nhỏ (VD: VIP / 24/7)"
+                      className="px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <input
+                      type="url"
+                      value={newLinkUrl}
+                      onChange={(e) => setNewLinkUrl(e.target.value)}
+                      placeholder="https://t.me/... hoặc https://zalo.me/... *"
+                      className="px-3 py-2 text-xs font-mono bg-white border border-slate-200 rounded-xl"
+                    />
+                    <input
+                      type="text"
+                      value={newLinkSubtitle}
+                      onChange={(e) => setNewLinkSubtitle(e.target.value)}
+                      placeholder="Mô tả ngắn hiển thị dưới tên kênh"
+                      className="px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl"
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={() => {
+                      if (!newLinkTitle.trim() || !newLinkUrl.trim()) {
+                        setToastMsg({ type: 'error', message: 'Vui lòng nhập Tên kênh và Đường dẫn URL!' });
+                        return;
+                      }
+                      const next: CommunityLink[] = [
+                        ...communityLinks,
+                        {
+                          id: 'comm-' + Date.now(),
+                          platform: newLinkPlatform,
+                          title: newLinkTitle.trim(),
+                          subtitle: newLinkSubtitle.trim() || 'Kênh hỗ trợ chính thức của OceanEA',
+                          url: newLinkUrl.trim(),
+                          badge: newLinkBadge.trim() || undefined,
+                          isActive: true,
+                        },
+                      ];
+                      setCommunityLinks(next);
+                      saveCommunityLinks(next);
+                      setNewLinkTitle('');
+                      setNewLinkSubtitle('');
+                      setNewLinkUrl('');
+                      setNewLinkBadge('');
+                      setToastMsg({ type: 'success', message: 'Đã thêm link Cộng đồng mới thành công!' });
+                    }}
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Thêm vào trang Cộng đồng
+                  </Button>
+                </div>
               </div>
             </div>
           )}

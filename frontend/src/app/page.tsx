@@ -264,21 +264,21 @@ export default async function HomePage({ searchParams }: HomePageProps) {
               Cấp mã License kích hoạt tức thì.
             </p>
 
-            {/* Quick 3-Section Highlight Cards: Bot EA • Indicator • Signal */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+            {/* Quick 4-Section Highlight Cards: Bot EA • Indicator • Signal • Cộng đồng */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 mb-8">
               <a
                 href="#bots-section"
-                className="relative overflow-hidden flex items-center justify-between gap-3 p-5 rounded-2xl bg-gradient-to-br from-ocean-600 via-sky-600 to-ocean-800 text-white shadow-lg shadow-ocean-600/25 hover:shadow-xl hover:shadow-ocean-600/35 hover:-translate-y-1 transition-all duration-300 group"
+                className="relative overflow-hidden flex items-center justify-between gap-2.5 p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-ocean-600 via-sky-600 to-ocean-800 text-white shadow-lg shadow-ocean-600/25 hover:shadow-xl hover:shadow-ocean-600/35 hover:-translate-y-1 transition-all duration-300 group"
               >
                 <div className="absolute -right-6 -top-6 w-24 h-24 rounded-full bg-white/10 blur-xl pointer-events-none" />
-                <div className="flex items-center gap-3.5 relative z-10">
-                  <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md border border-white/25 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
-                    <BotIcon className="w-6 h-6 text-white" />
+                <div className="flex items-center gap-3 relative z-10 min-w-0">
+                  <div className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-md border border-white/25 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
+                    <BotIcon className="w-5 h-5 text-white" />
                   </div>
-                  <div>
-                    <p className="text-xl font-black tracking-tight leading-none">Bot EA</p>
-                    <p className="text-xs text-sky-100 font-medium mt-1.5">
-                      Giao dịch tự động 24/5
+                  <div className="min-w-0">
+                    <p className="text-lg font-black tracking-tight leading-none">Bot EA</p>
+                    <p className="text-[11px] text-sky-100 font-medium mt-1.5 truncate">
+                      Tự động 24/5
                     </p>
                   </div>
                 </div>
@@ -292,17 +292,17 @@ export default async function HomePage({ searchParams }: HomePageProps) {
 
               <a
                 href="#indicators-section"
-                className="relative overflow-hidden flex items-center justify-between gap-3 p-5 rounded-2xl bg-gradient-to-br from-indigo-600 via-violet-600 to-indigo-800 text-white shadow-lg shadow-indigo-600/25 hover:shadow-xl hover:shadow-indigo-600/35 hover:-translate-y-1 transition-all duration-300 group"
+                className="relative overflow-hidden flex items-center justify-between gap-2.5 p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-indigo-600 via-violet-600 to-indigo-800 text-white shadow-lg shadow-indigo-600/25 hover:shadow-xl hover:shadow-indigo-600/35 hover:-translate-y-1 transition-all duration-300 group"
               >
                 <div className="absolute -right-6 -top-6 w-24 h-24 rounded-full bg-white/10 blur-xl pointer-events-none" />
-                <div className="flex items-center gap-3.5 relative z-10">
-                  <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md border border-white/25 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
-                    <Activity className="w-6 h-6 text-white" />
+                <div className="flex items-center gap-3 relative z-10 min-w-0">
+                  <div className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-md border border-white/25 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
+                    <Activity className="w-5 h-5 text-white" />
                   </div>
-                  <div>
-                    <p className="text-xl font-black tracking-tight leading-none">Indicator</p>
-                    <p className="text-xs text-indigo-100 font-medium mt-1.5">
-                      Tín hiệu Non-Repaint
+                  <div className="min-w-0">
+                    <p className="text-lg font-black tracking-tight leading-none">Indicator</p>
+                    <p className="text-[11px] text-indigo-100 font-medium mt-1.5 truncate">
+                      Non-Repaint
                     </p>
                   </div>
                 </div>
@@ -316,17 +316,17 @@ export default async function HomePage({ searchParams }: HomePageProps) {
 
               <a
                 href="#signals-section"
-                className="relative overflow-hidden flex items-center justify-between gap-3 p-5 rounded-2xl bg-gradient-to-br from-emerald-600 via-teal-600 to-emerald-800 text-white shadow-lg shadow-emerald-600/25 hover:shadow-xl hover:shadow-emerald-600/35 hover:-translate-y-1 transition-all duration-300 group"
+                className="relative overflow-hidden flex items-center justify-between gap-2.5 p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-emerald-600 via-teal-600 to-emerald-800 text-white shadow-lg shadow-emerald-600/25 hover:shadow-xl hover:shadow-emerald-600/35 hover:-translate-y-1 transition-all duration-300 group"
               >
                 <div className="absolute -right-6 -top-6 w-24 h-24 rounded-full bg-white/10 blur-xl pointer-events-none" />
-                <div className="flex items-center gap-3.5 relative z-10">
-                  <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md border border-white/25 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
-                    <Radio className="w-6 h-6 text-white" />
+                <div className="flex items-center gap-3 relative z-10 min-w-0">
+                  <div className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-md border border-white/25 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
+                    <Radio className="w-5 h-5 text-white" />
                   </div>
-                  <div>
-                    <p className="text-xl font-black tracking-tight leading-none">Signal</p>
-                    <p className="text-xs text-emerald-100 font-medium mt-1.5">
-                      Copy tài khoản Live
+                  <div className="min-w-0">
+                    <p className="text-lg font-black tracking-tight leading-none">Signal</p>
+                    <p className="text-[11px] text-emerald-100 font-medium mt-1.5 truncate">
+                      Copy Live
                     </p>
                   </div>
                 </div>
@@ -337,6 +337,30 @@ export default async function HomePage({ searchParams }: HomePageProps) {
                   <ArrowRight className="w-4 h-4 text-emerald-100 group-hover:translate-x-1 transition-transform" />
                 </div>
               </a>
+
+              <Link
+                href="/community"
+                className="relative overflow-hidden flex items-center justify-between gap-2.5 p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-amber-500 via-orange-500 to-rose-600 text-white shadow-lg shadow-orange-500/25 hover:shadow-xl hover:shadow-orange-500/35 hover:-translate-y-1 transition-all duration-300 group"
+              >
+                <div className="absolute -right-6 -top-6 w-24 h-24 rounded-full bg-white/15 blur-xl pointer-events-none" />
+                <div className="flex items-center gap-3 relative z-10 min-w-0">
+                  <div className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-md border border-white/25 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
+                    <Users className="w-5 h-5 text-white" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-lg font-black tracking-tight leading-none">Cộng đồng</p>
+                    <p className="text-[11px] text-amber-50 font-medium mt-1.5 truncate">
+                      Tele • Zalo • YT • TikTok
+                    </p>
+                  </div>
+                </div>
+                <div className="relative z-10 flex flex-col items-end gap-1.5 flex-shrink-0">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/20 backdrop-blur-sm">
+                    Bio 24/7
+                  </span>
+                  <ArrowRight className="w-4 h-4 text-amber-50 group-hover:translate-x-1 transition-transform" />
+                </div>
+              </Link>
             </div>
 
             <div className="grid grid-cols-3 gap-4 pt-4 border-t border-ocean-200/60 max-w-3xl">
