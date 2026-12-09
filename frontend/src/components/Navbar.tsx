@@ -75,23 +75,22 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md border-b border-ocean-100 shadow-sm">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-        {/* Brand Logo */}
+        {/* Brand Logo (Auto switches between Light & Dark Mode) */}
         <Link
           href="/"
           onClick={() => setMobileMenuOpen(false)}
-          className="flex items-center gap-2 group flex-shrink-0"
+          className="flex items-center group flex-shrink-0"
         >
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-ocean-600 to-ocean-900 flex items-center justify-center text-white shadow-md group-hover:scale-105 transition-transform">
-            <Compass className="w-5 h-5 sm:w-6 sm:h-6 text-sky-200" />
-          </div>
-          <div className="flex flex-col">
-            <span className="font-extrabold text-lg sm:text-xl tracking-tight text-ocean-900 leading-tight">
-              AllBot<span className="text-ocean-600">Hub</span>
-            </span>
-            <span className="text-[9px] sm:text-[10px] text-slate-500 font-semibold uppercase tracking-wider -mt-0.5">
-              Official Store
-            </span>
-          </div>
+          <img
+            src="/logo-light.png"
+            alt="AllBotHub - Forex Bots, Indicators & Signals"
+            className="h-9 sm:h-11 w-auto object-contain block dark:hidden group-hover:scale-[1.03] transition-transform"
+          />
+          <img
+            src="/logo-dark.png"
+            alt="AllBotHub - Forex Bots, Indicators & Signals"
+            className="h-9 sm:h-11 w-auto object-contain hidden dark:block group-hover:scale-[1.03] transition-transform"
+          />
         </Link>
 
         {/* Desktop Search bar */}

@@ -8,6 +8,11 @@ export const metadata: Metadata = {
   title: 'AllBotHub - Hệ thống Bot EA, Indicator & Signal MT4/MT5 Chuẩn Quỹ',
   description:
     'AllBotHub cung cấp giải pháp giao dịch tự động toàn diện từ A-Z: Bot EA, Indicator Non-Repaint và Signal Copy Trade trên MetaTrader 4 & MetaTrader 5.',
+  icons: {
+    icon: '/logo-icon.jpg',
+    shortcut: '/logo-icon.jpg',
+    apple: '/logo-icon.jpg',
+  },
 };
 
 export default function RootLayout({

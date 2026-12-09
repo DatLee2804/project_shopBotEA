@@ -136,8 +136,12 @@ export default function CommunityBioPage() {
           <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-r from-ocean-600 via-indigo-600 to-emerald-600 opacity-95" />
 
           <div className="relative z-10 flex flex-col items-center pt-6">
-            <div className="w-20 h-20 rounded-3xl bg-gradient-to-br from-ocean-600 to-slate-900 border-4 border-white shadow-xl flex items-center justify-center text-white mb-3">
-              <Compass className="w-10 h-10 text-sky-200" />
+            <div className="w-20 h-20 rounded-3xl bg-black border-4 border-white shadow-xl overflow-hidden flex items-center justify-center mb-3">
+              <img
+                src="/logo-icon.jpg"
+                alt="AllBotHub Logo"
+                className="w-full h-full object-cover"
+              />
             </div>
 
             <div className="inline-flex items-center gap-1.5">

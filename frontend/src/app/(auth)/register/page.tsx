@@ -138,8 +138,8 @@ export default function RegisterPage() {
     <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4 bg-gradient-to-b from-ocean-50 to-canvas">
       <div className="w-full max-w-md bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xl">
         <div className="text-center mb-7">
-          <div className="inline-flex w-12 h-12 rounded-2xl bg-gradient-to-br from-ocean-600 to-ocean-900 items-center justify-center text-white mb-3 shadow-md">
-            <Compass className="w-6 h-6 text-sky-200" />
+          <div className="inline-flex w-14 h-14 rounded-2xl bg-black overflow-hidden items-center justify-center mb-3 shadow-md border border-slate-200">
+            <img src="/logo-icon.jpg" alt="AllBotHub" className="w-full h-full object-cover" />
           </div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight">{t.auth.registerTitle}</h1>
           <p className="text-xs text-slate-500 mt-1">{t.auth.registerSub}</p>
