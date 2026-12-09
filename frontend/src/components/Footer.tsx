@@ -17,7 +17,7 @@ export function Footer() {
               <img
                 src="/logo-dark.png"
                 alt="AllBotHub"
-                className="h-10 w-auto object-contain"
+                className="h-14 w-auto object-contain"
               />
             </div>
             <p className="text-sm text-slate-400 max-w-sm mb-4 leading-relaxed">

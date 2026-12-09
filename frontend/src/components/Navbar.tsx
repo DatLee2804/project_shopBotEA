@@ -74,22 +74,22 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md border-b border-ocean-100 shadow-sm">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-[72px] flex items-center justify-between gap-3">
         {/* Brand Logo (Auto switches between Light & Dark Mode) */}
         <Link
           href="/"
           onClick={() => setMobileMenuOpen(false)}
-          className="flex items-center group flex-shrink-0"
+          className="flex items-center group flex-shrink-0 py-1"
         >
           <img
             src="/logo-light.png"
             alt="AllBotHub - Forex Bots, Indicators & Signals"
-            className="h-9 sm:h-11 w-auto object-contain block dark:hidden group-hover:scale-[1.03] transition-transform"
+            className="h-12 sm:h-14 lg:h-[60px] w-auto object-contain block dark:hidden group-hover:scale-[1.03] transition-transform"
           />
           <img
             src="/logo-dark.png"
             alt="AllBotHub - Forex Bots, Indicators & Signals"
-            className="h-9 sm:h-11 w-auto object-contain hidden dark:block group-hover:scale-[1.03] transition-transform"
+            className="h-12 sm:h-14 lg:h-[60px] w-auto object-contain hidden dark:block group-hover:scale-[1.03] transition-transform"
           />
         </Link>
 
