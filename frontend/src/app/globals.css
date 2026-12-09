@@ -118,7 +118,8 @@ html.dark .to-canvas {
 
 /* Soft tinted metric / badge boxes */
 html.dark .bg-ocean-50,
-html.dark .bg-ocean-50\/70 {
+html.dark .bg-ocean-50\/70,
+html.dark .bg-ocean-50\/60 {
   background-color: rgba(2, 132, 199, 0.16) !important;
 }
 
@@ -127,7 +128,8 @@ html.dark .bg-ocean-100 {
 }
 
 html.dark .bg-indigo-50,
-html.dark .bg-indigo-50\/80 {
+html.dark .bg-indigo-50\/80,
+html.dark .bg-indigo-50\/50 {
   background-color: rgba(99, 102, 241, 0.16) !important;
 }
 
@@ -138,6 +140,8 @@ html.dark .bg-indigo-100 {
 html.dark .bg-emerald-50,
 html.dark .bg-emerald-50\/90,
 html.dark .bg-emerald-50\/80,
+html.dark .bg-emerald-50\/60,
+html.dark .bg-emerald-50\/50,
 html.dark .bg-profit-bg {
   background-color: rgba(16, 185, 129, 0.15) !important;
 }
@@ -156,6 +160,7 @@ html.dark .bg-violet-50\/80 {
 }
 
 html.dark .bg-amber-50,
+html.dark .bg-amber-50\/80,
 html.dark .bg-drawdown-bg {
   background-color: rgba(245, 158, 11, 0.14) !important;
 }

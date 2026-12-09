@@ -1,7 +1,10 @@
+'use client';
+
 import React from 'react';
 import Link from 'next/link';
 import { Indicator } from '@/types';
 import { Badge } from './ui/Badge';
+import { useLanguage } from './LanguageProvider';
 import { formatCurrency } from '@/lib/utils';
 import { INDICATOR_CATEGORY_LABELS } from '@/lib/fallback-data';
 import {
@@ -18,6 +21,7 @@ interface IndicatorCardProps {
 }
 
 export function IndicatorCard({ indicator }: IndicatorCardProps) {
+  const { t } = useLanguage();
   const categoryLabel = INDICATOR_CATEGORY_LABELS[indicator.category] || indicator.category;
 
   return (
@@ -33,7 +37,7 @@ export function IndicatorCard({ indicator }: IndicatorCardProps) {
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center text-indigo-300/60">
             <Activity className="w-12 h-12 stroke-[1.5]" />
-            <span className="text-xs font-semibold text-indigo-200 mt-1">OceanEA Indicator</span>
+            <span className="text-xs font-semibold text-indigo-200 mt-1">ShopBotAZ Indicator</span>
           </div>
         )}
 
@@ -54,7 +58,7 @@ export function IndicatorCard({ indicator }: IndicatorCardProps) {
         {/* Free Tag or Non-Repaint Tag */}
         {Number(indicator.price) === 0 ? (
           <div className="absolute top-3 right-3 bg-profit text-white text-xs font-bold px-2.5 py-0.5 rounded-full shadow-sm">
-            MIỄN PHÍ
+            {t.card.freeTag}
           </div>
         ) : (
           indicator.isNonRepaint && (
@@ -82,7 +86,7 @@ export function IndicatorCard({ indicator }: IndicatorCardProps) {
                 title="Hỗ trợ cảnh báo Popup, Push Mobile & Telegram"
               >
                 <BellRing className="w-3 h-3 text-amber-600" />
-                Có Alert
+                {t.card.hasAlert}
               </span>
             )}
           </div>
@@ -104,21 +108,21 @@ export function IndicatorCard({ indicator }: IndicatorCardProps) {
           {/* Indicator Specific Specs Box (Different from Bot EA Backtest Box) */}
           <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-indigo-50/50 border border-indigo-100/80 mb-4">
             <div className="flex flex-col items-center justify-center text-center">
-              <span className="text-[10px] uppercase font-bold text-slate-400">Chuẩn xác</span>
+              <span className="text-[10px] uppercase font-bold text-slate-400">{t.card.accuracy}</span>
               <span className="text-xs font-extrabold text-profit mt-0.5">
                 {indicator.accuracyRate > 0 ? `${indicator.accuracyRate}%` : 'N/A'}
               </span>
             </div>
 
             <div className="flex flex-col items-center justify-center text-center border-x border-indigo-100 px-1">
-              <span className="text-[10px] uppercase font-bold text-slate-400">Tín hiệu</span>
+              <span className="text-[10px] uppercase font-bold text-slate-400">{t.card.signalCol}</span>
               <span className="text-[11px] font-extrabold text-indigo-700 mt-0.5 truncate max-w-full">
-                {indicator.isNonRepaint ? 'K.Vẽ lại' : 'Tiêu chuẩn'}
+                {indicator.isNonRepaint ? t.card.nonRepaintShort : t.card.standardShort}
               </span>
             </div>
 
             <div className="flex flex-col items-center justify-center text-center px-1">
-              <span className="text-[10px] uppercase font-bold text-slate-400">Khung giờ</span>
+              <span className="text-[10px] uppercase font-bold text-slate-400">{t.card.timeframeCol}</span>
               <span
                 className="text-[11px] font-extrabold text-slate-700 mt-0.5 truncate max-w-full"
                 title={indicator.timeframes}
@@ -133,15 +137,15 @@ export function IndicatorCard({ indicator }: IndicatorCardProps) {
             <div>
               <span className="text-[10px] text-slate-400 font-medium flex items-center gap-1">
                 <ShieldCheck className="w-3 h-3 text-indigo-500" />
-                {Number(indicator.price) === 0 ? 'Chỉ báo miễn phí' : 'Mua đứt hoặc Thuê'}
+                {Number(indicator.price) === 0 ? t.card.freeIndicator : t.card.buyOrRent}
               </span>
               <div className="flex items-baseline gap-1.5">
                 <span className="text-base font-black text-slate-900">
-                  {formatCurrency(indicator.price)}
+                  {Number(indicator.price) === 0 ? t.detail.freeLabel : formatCurrency(indicator.price)}
                 </span>
                 {Number(indicator.price) > 0 && (
                   <span className="text-[10px] text-slate-400 font-medium">
-                    (thuê từ {formatCurrency(Math.round(Number(indicator.price) * 0.28))}/tháng)
+                    ({t.card.rentFrom} {formatCurrency(Math.round(Number(indicator.price) * 0.28))}{t.card.perMonth})
                   </span>
                 )}
               </div>
@@ -151,7 +155,7 @@ export function IndicatorCard({ indicator }: IndicatorCardProps) {
               href={`/indicators/${indicator.slug}`}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-600 hover:text-white text-xs font-semibold transition-all duration-200 shadow-sm"
             >
-              Chi tiết
+              {t.card.detailsBtn}
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>

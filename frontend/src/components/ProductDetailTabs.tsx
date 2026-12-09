@@ -862,29 +862,29 @@ export function ProductDetailTabs({
             {isSignal && signal ? (
               <div>
                 <h2 className="text-xs font-black text-slate-400 uppercase tracking-wider mb-3">
-                  Hiệu Suất Tài Khoản Live Đã Xác Thực (Verified Live Signal Metrics)
+                  {t.detail.verifiedSignalMetrics}
                 </h2>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
                   <div className="bg-emerald-50/90 rounded-xl p-3.5 text-center border border-emerald-200">
-                    <p className="text-[10px] font-bold text-emerald-700 uppercase">Tăng trưởng</p>
+                    <p className="text-[10px] font-bold text-emerald-700 uppercase">{t.detail.growth}</p>
                     <p className="text-2xl font-black text-profit mt-0.5">
                       +{signal.growthPercent}%
                     </p>
                   </div>
                   <div className="bg-teal-50/80 rounded-xl p-3.5 text-center border border-teal-200">
-                    <p className="text-[10px] font-bold text-teal-800 uppercase">TB Hàng tháng</p>
+                    <p className="text-[10px] font-bold text-teal-800 uppercase">{t.detail.monthlyAvg}</p>
                     <p className="text-2xl font-black text-teal-900 mt-0.5">
                       +{signal.monthlyAvg}%
                     </p>
                   </div>
                   <div className="bg-drawdown-bg rounded-xl p-3.5 text-center border border-amber-200">
-                    <p className="text-[10px] font-bold text-slate-500 uppercase">Max Drawdown</p>
+                    <p className="text-[10px] font-bold text-slate-500 uppercase">{t.detail.maxDrawdown}</p>
                     <p className="text-2xl font-black text-drawdown mt-0.5">
                       {signal.maxDrawdown}%
                     </p>
                   </div>
                   <div className="bg-slate-50 rounded-xl p-3.5 text-center border border-slate-200">
-                    <p className="text-[10px] font-bold text-slate-500 uppercase">Rủi ro</p>
+                    <p className="text-[10px] font-bold text-slate-500 uppercase">{t.detail.riskLevel}</p>
                     <p className="text-sm font-black text-slate-800 mt-2">
                       {SIGNAL_RISK_LABELS[signal.riskLevel]}
                     </p>
@@ -894,11 +894,11 @@ export function ProductDetailTabs({
                 {/* Extra Live Signal Info Strip */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3 text-xs">
                   <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70 flex items-center justify-between">
-                    <span className="text-slate-500">Win Rate:</span>
+                    <span className="text-slate-500">{t.detail.winRate}:</span>
                     <strong className="text-profit">{signal.winRate}%</strong>
                   </div>
                   <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70 flex items-center justify-between">
-                    <span className="text-slate-500">Profit Factor:</span>
+                    <span className="text-slate-500">{t.detail.profitFactor}:</span>
                     <strong className="text-slate-900">{signal.profitFactor}</strong>
                   </div>
                   <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70 flex items-center justify-between">
@@ -906,12 +906,12 @@ export function ProductDetailTabs({
                       <Users className="w-3.5 h-3.5 text-emerald-600" />
                       Copy:
                     </span>
-                    <strong className="text-slate-900">{signal.subscribers} người</strong>
+                    <strong className="text-slate-900">{signal.subscribers} {t.detail.subscribersUnit}</strong>
                   </div>
                   <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70 flex items-center justify-between">
                     <span className="text-slate-500 flex items-center gap-1">
                       <Server className="w-3.5 h-3.5 text-slate-400" />
-                      Vốn tối thiểu:
+                      {t.detail.minDeposit}:
                     </span>
                     <strong className="text-emerald-700">${signal.minDeposit}</strong>
                   </div>
@@ -920,29 +920,29 @@ export function ProductDetailTabs({
             ) : !isIndicator && bot ? (
               <div>
                 <h2 className="text-xs font-black text-slate-400 uppercase tracking-wider mb-3">
-                  Chỉ số Kiểm thử Xác thực (Verified Backtest & Live Metrics)
+                  {t.detail.verifiedBotMetrics}
                 </h2>
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
                   <div className="bg-profit-bg rounded-xl p-3.5 text-center border border-emerald-200">
-                    <p className="text-[10px] font-bold text-slate-500 uppercase">Win Rate</p>
+                    <p className="text-[10px] font-bold text-slate-500 uppercase">{t.detail.winRate}</p>
                     <p className="text-2xl font-black text-profit mt-0.5">{bot.winRate}%</p>
                   </div>
                   <div className="bg-drawdown-bg rounded-xl p-3.5 text-center border border-amber-200">
-                    <p className="text-[10px] font-bold text-slate-500 uppercase">Max Drawdown</p>
+                    <p className="text-[10px] font-bold text-slate-500 uppercase">{t.detail.maxDrawdown}</p>
                     <p className="text-2xl font-black text-drawdown mt-0.5">{bot.maxDrawdown}%</p>
                   </div>
                   <div className="bg-ocean-50 rounded-xl p-3.5 text-center border border-ocean-200">
-                    <p className="text-[10px] font-bold text-slate-500 uppercase">Profit Factor</p>
+                    <p className="text-[10px] font-bold text-slate-500 uppercase">{t.detail.profitFactor}</p>
                     <p className="text-2xl font-black text-ocean-900 mt-0.5">{bot.profitFactor}</p>
                   </div>
                   <div className="bg-violet-50/80 rounded-xl p-3.5 text-center border border-violet-200">
-                    <p className="text-[10px] font-bold text-violet-700 uppercase">Vốn tối thiểu</p>
+                    <p className="text-[10px] font-bold text-violet-700 uppercase">{t.detail.minDeposit}</p>
                     <p className="text-2xl font-black text-violet-900 mt-0.5">
                       ${(bot.minDeposit ?? 500).toLocaleString('en-US')}
                     </p>
                   </div>
                   <div className="bg-slate-50 rounded-xl p-3.5 text-center border border-slate-200 col-span-2 sm:col-span-1">
-                    <p className="text-[10px] font-bold text-slate-500 uppercase">Nền tảng</p>
+                    <p className="text-[10px] font-bold text-slate-500 uppercase">{t.detail.platformLabel}</p>
                     <p className="text-2xl font-black text-slate-800 mt-0.5">{bot.platform}</p>
                   </div>
                 </div>
@@ -951,30 +951,30 @@ export function ProductDetailTabs({
               indicator && (
                 <div>
                   <h2 className="text-xs font-black text-slate-400 uppercase tracking-wider mb-3">
-                    Thông số Kỹ thuật Chỉ báo (Indicator Specifications)
+                    {t.detail.indicatorSpecs}
                   </h2>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
                     <div className="bg-emerald-50/80 rounded-xl p-3.5 text-center border border-emerald-200">
-                      <p className="text-[10px] font-bold text-emerald-700 uppercase">Độ chuẩn xác</p>
+                      <p className="text-[10px] font-bold text-emerald-700 uppercase">{t.detail.accuracyRate}</p>
                       <p className="text-2xl font-black text-profit mt-0.5">
                         {indicator.accuracyRate}%
                       </p>
                     </div>
                     <div className="bg-indigo-50/80 rounded-xl p-3.5 text-center border border-indigo-200">
-                      <p className="text-[10px] font-bold text-indigo-700 uppercase">Cơ chế Tín hiệu</p>
+                      <p className="text-[10px] font-bold text-indigo-700 uppercase">{t.detail.signalMechanism}</p>
                       <p className="text-base font-black text-indigo-900 mt-1.5">
-                        {indicator.isNonRepaint ? '100% Non-Repaint' : 'Tiêu chuẩn'}
+                        {indicator.isNonRepaint ? '100% Non-Repaint' : t.detail.standard}
                       </p>
                     </div>
                     <div className="bg-amber-50/80 rounded-xl p-3.5 text-center border border-amber-200">
-                      <p className="text-[10px] font-bold text-amber-800 uppercase">Cảnh báo Alert</p>
+                      <p className="text-[10px] font-bold text-amber-800 uppercase">{t.detail.alertSupport}</p>
                       <p className="text-base font-black text-amber-900 mt-1.5 flex items-center justify-center gap-1">
                         <BellRing className="w-4 h-4 text-amber-600" />
-                        {indicator.hasAlert ? 'App & Telegram' : 'Cơ bản'}
+                        {indicator.hasAlert ? 'App & Telegram' : t.detail.basic}
                       </p>
                     </div>
                     <div className="bg-slate-50 rounded-xl p-3.5 text-center border border-slate-200">
-                      <p className="text-[10px] font-bold text-slate-500 uppercase">Khung giờ</p>
+                      <p className="text-[10px] font-bold text-slate-500 uppercase">{t.detail.timeframes}</p>
                       <p className="text-sm font-black text-slate-800 mt-2 truncate px-1">
                         {indicator.timeframes}
                       </p>
@@ -984,7 +984,7 @@ export function ProductDetailTabs({
               )
             )}
 
-            {/* Highlight Callout Box (MQL5 style) */}
+            {/* Highlight Callout Box */}
             <div
               className={`rounded-2xl p-4 sm:p-5 border ${
                 isSignal
@@ -1004,37 +1004,37 @@ export function ProductDetailTabs({
                         : 'text-ocean-600'
                   }`}
                 />
-                Cam kết Chất lượng từ Đội ngũ Kỹ sư OceanEA
+                {t.detail.qualityTitle}
               </div>
               <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
                 {isSignal
-                  ? `Tài khoản gốc chạy tiền thật 100% trên máy chủ ${signal?.brokerServer || 'ECN Live'}, sao chép qua hệ thống OceanEA Copier độc quyền với độ trễ < 80ms, tự động cân chỉnh khối lượng Lot tương ứng với số dư tài khoản của bạn.`
+                  ? t.detail.qualitySig
                   : isIndicator
-                    ? 'Chỉ báo được lập trình gốc trên C++/MQL tối ưu hiệu năng, tuyệt đối không vẽ lại tín hiệu quá khứ (Zero Repaint), đi kèm sẵn bộ hướng dẫn kết hợp Quản lý vốn và file cấu hình chuẩn ở tab Comments.'
-                    : 'Hệ thống tuyệt đối KHÔNG sử dụng nhồi lệnh vô kỷ luật. Mọi lệnh giao dịch đều có Stop Loss & Take Profit vật lý bảo vệ tài khoản trước biến động mạnh, đã kiểm định trên dữ liệu Tick Data thực tế nhiều năm.'}
+                    ? t.detail.qualityInd
+                    : t.detail.qualityBot}
               </p>
             </div>
 
             {/* Formatted Strategy / Algorithm Description */}
             <div>{renderFormattedDescription(description, productType)}</div>
 
-            {/* Recommendations Block (MQL5 style) */}
+            {/* Recommendations Block */}
             <div className="space-y-2.5">
               <h3 className="text-sm font-black uppercase tracking-wider text-slate-900 pb-1.5 border-b border-slate-100">
-                Khuyến nghị Vận hành & Cài đặt (Recommendations)
+                {t.detail.recHeading}
               </h3>
               <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-slate-700 pt-1">
                 <li className="flex items-center gap-2 bg-slate-50 p-3 rounded-xl border border-slate-100">
                   <Layers className="w-4 h-4 text-slate-500 flex-shrink-0" />
                   <span>
-                    <strong>Nền tảng hỗ trợ:</strong>{' '}
+                    <strong>{t.detail.recPlatform}</strong>{' '}
                     {platform === 'BOTH' ? 'MetaTrader 4 & MetaTrader 5' : `MetaTrader (${platform})`}
                   </span>
                 </li>
                 <li className="flex items-center gap-2 bg-slate-50 p-3 rounded-xl border border-slate-100">
                   <FolderOpen className="w-4 h-4 text-slate-500 flex-shrink-0" />
                   <span>
-                    <strong>Thư mục cài đặt:</strong>{' '}
+                    <strong>{t.detail.recFolder}</strong>{' '}
                     <code className="font-mono font-bold">
                       {isIndicator ? 'MQL4/5 → Indicators' : 'MQL4/5 → Experts'}
                     </code>
@@ -1043,33 +1043,33 @@ export function ProductDetailTabs({
                 <li className="flex items-center gap-2 bg-slate-50 p-3 rounded-xl border border-slate-100">
                   <ShieldCheck className="w-4 h-4 text-slate-500 flex-shrink-0" />
                   <span>
-                    <strong>Loại tài khoản tốt nhất:</strong> Raw Spread / ECN (Exness, ICMarkets, FTMO)
+                    <strong>{t.detail.recBroker}</strong> Raw Spread / ECN (Exness, ICMarkets, FTMO)
                   </span>
                 </li>
                 <li className="flex items-center gap-2 bg-slate-50 p-3 rounded-xl border border-slate-100">
                   <FileCode className="w-4 h-4 text-slate-500 flex-shrink-0" />
                   <span>
-                    <strong>File cấu hình mẫu (.set):</strong> Tải miễn phí tại tab{' '}
+                    <strong>{t.detail.recPreset}</strong> {t.detail.recPresetAction}{' '}
                     <button
                       type="button"
                       onClick={() => setActiveTab('GUIDES')}
                       className="font-bold underline text-ocean-700"
                     >
-                      Hướng dẫn
+                      {t.detail.tabGuides}
                     </button>
                   </span>
                 </li>
               </ul>
             </div>
 
-            {/* Screenshot & Chart Gallery (MQL5 Image 4 style) */}
+            {/* Screenshot & Chart Gallery */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-black uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
                   <ImageIcon className="w-4 h-4 text-slate-500" />
-                  Hình ảnh Thực tế & Báo cáo Kiểm thử (Screenshots)
+                  {t.detail.screenshotsHeading}
                 </h3>
-                <span className="text-[11px] text-slate-400">Click vào ảnh để phóng to</span>
+                <span className="text-[11px] text-slate-400">{t.detail.clickToZoom}</span>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -1096,11 +1096,11 @@ export function ProductDetailTabs({
               </div>
             </div>
 
-            {/* Recent Reviews Snippet in Overview (MQL5 Image 4 style) */}
+            {/* Recent Reviews Snippet in Overview */}
             <div className="pt-4 border-t border-slate-100 space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-black uppercase tracking-wider text-slate-900">
-                  Đánh giá Nổi bật ({reviewsList.length})
+                  {t.detail.featuredReviews} ({reviewsList.length})
                 </h3>
                 <button
                   type="button"
@@ -1109,7 +1109,7 @@ export function ProductDetailTabs({
                     isIndicator ? 'text-indigo-600' : 'text-ocean-600'
                   }`}
                 >
-                  Xem tất cả {reviewsList.length} đánh giá →
+                  {t.detail.viewAllReviewsPrefix} {reviewsList.length} {t.detail.viewAllReviewsSuffix}
                 </button>
               </div>
 
@@ -1134,14 +1134,14 @@ export function ProductDetailTabs({
               </div>
             </div>
 
-            {/* Recommended Products Strip at bottom of Overview (MQL5 Image 4 style) */}
+            {/* Recommended Products Strip at bottom of Overview */}
             <div className="pt-4 border-t border-slate-100 space-y-3">
               <h3 className="text-sm font-black uppercase tracking-wider text-slate-900">
                 {isSignal
-                  ? 'Các Kênh Tín Hiệu Signal Nổi Bật Khác'
+                  ? t.detail.relatedSignals
                   : isIndicator
-                    ? 'Các Chỉ báo Indicator Khác Cùng Hệ Sinh Thái'
-                    : 'Các Hệ thống Bot EA Đề xuất Khác'}
+                    ? t.detail.relatedIndicators
+                    : t.detail.relatedBots}
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {(isSignal ? relatedSignals : isIndicator ? relatedIndicators : relatedBots).map((item) => (
@@ -1166,8 +1166,8 @@ export function ProductDetailTabs({
                         {item.title}
                       </p>
                       <p className="text-[11px] font-black text-ocean-800 mt-0.5">
-                        {formatCurrency(item.price)}
-                        {isSignal && Number(item.price) > 0 ? '/tháng' : ''}
+                        {Number(item.price) === 0 ? t.detail.freeLabel : formatCurrency(item.price)}
+                        {isSignal && Number(item.price) > 0 ? t.detail.perMonth : ''}
                       </p>
                     </div>
                   </Link>
@@ -1178,9 +1178,7 @@ export function ProductDetailTabs({
             {/* Risk Disclaimer */}
             <div className="text-[11px] text-slate-400 italic pt-2 border-t border-slate-100 flex items-start gap-2">
               <Info className="w-4 h-4 text-slate-400 flex-shrink-0 mt-0.5" />
-              <span>
-                Cảnh báo rủi ro: Giao dịch ngoại hối và vàng (XAUUSD) sử dụng đòn bẩy có mức độ rủi ro cao. Hiệu suất kiểm thử trong quá khứ không đảm bảo tuyệt đối lợi nhuận tương lai; vui lòng tuân thủ khuyến nghị quản lý vốn của ShopBotAZ.
-              </span>
+              <span>{t.detail.riskDisclaimer}</span>
             </div>
           </div>
         )}

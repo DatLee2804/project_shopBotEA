@@ -1,8 +1,10 @@
+'use client';
+
 import React from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { Bot } from '@/types';
 import { Badge } from './ui/Badge';
+import { useLanguage } from './LanguageProvider';
 import { formatCurrency } from '@/lib/utils';
 import { TrendingUp, ShieldCheck, ArrowRight, Bot as BotIcon } from 'lucide-react';
 
@@ -11,6 +13,7 @@ interface BotCardProps {
 }
 
 export function BotCard({ bot }: BotCardProps) {
+  const { t } = useLanguage();
   return (
     <div className="group flex flex-col bg-white rounded-2xl border border-slate-200 hover:border-ocean-300 hover:shadow-xl transition-all duration-300 overflow-hidden">
       {/* Thumbnail */}
@@ -24,7 +27,7 @@ export function BotCard({ bot }: BotCardProps) {
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center text-ocean-600/40">
             <TrendingUp className="w-12 h-12 stroke-[1.5]" />
-            <span className="text-xs font-semibold text-slate-400 mt-1">OceanEA Bot</span>
+            <span className="text-xs font-semibold text-slate-400 mt-1">ShopBotAZ Bot</span>
           </div>
         )}
 
@@ -45,7 +48,7 @@ export function BotCard({ bot }: BotCardProps) {
         {/* Free Tag */}
         {Number(bot.price) === 0 && (
           <div className="absolute top-3 right-3 bg-profit text-white text-xs font-bold px-2.5 py-0.5 rounded-full shadow-sm">
-            MIỄN PHÍ
+            {t.card.freeTag}
           </div>
         )}
       </div>
@@ -56,7 +59,7 @@ export function BotCard({ bot }: BotCardProps) {
           {/* Company badge */}
           <div className="flex items-center gap-1.5 text-xs text-ocean-700 font-semibold mb-2">
             <ShieldCheck className="w-4 h-4 text-ocean-600 flex-shrink-0" />
-            <span className="truncate">Sản phẩm chính thức OceanEA</span>
+            <span className="truncate">{t.card.officialProduct}</span>
           </div>
 
           {/* Title */}
@@ -101,15 +104,15 @@ export function BotCard({ bot }: BotCardProps) {
           <div className="flex items-center justify-between pt-2 border-t border-slate-100">
             <div>
               <span className="text-[10px] text-slate-400 font-medium block">
-                {Number(bot.price) === 0 ? 'Giá sở hữu' : 'Mua đứt hoặc Thuê'}
+                {Number(bot.price) === 0 ? t.card.ownPrice : t.card.buyOrRent}
               </span>
               <div className="flex items-baseline gap-1.5">
                 <span className="text-base font-black text-ocean-900">
-                  {formatCurrency(bot.price)}
+                  {Number(bot.price) === 0 ? t.detail.freeLabel : formatCurrency(bot.price)}
                 </span>
                 {Number(bot.price) > 0 && (
                   <span className="text-[10px] text-slate-400 font-medium">
-                    (thuê từ {formatCurrency(Math.round(Number(bot.price) * 0.28))}/tháng)
+                    ({t.card.rentFrom} {formatCurrency(Math.round(Number(bot.price) * 0.28))}{t.card.perMonth})
                   </span>
                 )}
               </div>
@@ -119,7 +122,7 @@ export function BotCard({ bot }: BotCardProps) {
               href={`/bots/${bot.slug}`}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-ocean-50 text-ocean-700 hover:bg-ocean-600 hover:text-white text-xs font-semibold transition-all duration-200 shadow-sm"
             >
-              Chi tiết
+              {t.card.detailsBtn}
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>

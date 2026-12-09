@@ -1,7 +1,10 @@
+'use client';
+
 import React from 'react';
 import Link from 'next/link';
 import { Signal } from '@/types';
 import { Badge } from './ui/Badge';
+import { useLanguage } from './LanguageProvider';
 import { formatCurrency } from '@/lib/utils';
 import { SIGNAL_CATEGORY_LABELS, SIGNAL_RISK_LABELS } from '@/lib/fallback-data';
 import {
@@ -19,6 +22,7 @@ interface SignalCardProps {
 }
 
 export function SignalCard({ signal }: SignalCardProps) {
+  const { t } = useLanguage();
   const categoryLabel = SIGNAL_CATEGORY_LABELS[signal.category] || signal.category;
   const riskLabel = SIGNAL_RISK_LABELS[signal.riskLevel] || signal.riskLevel;
 
@@ -42,7 +46,7 @@ export function SignalCard({ signal }: SignalCardProps) {
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center text-emerald-300/60">
             <Radio className="w-12 h-12 stroke-[1.5]" />
-            <span className="text-xs font-semibold text-emerald-200 mt-1">OceanEA Live Signal</span>
+            <span className="text-xs font-semibold text-emerald-200 mt-1">ShopBotAZ Live Signal</span>
           </div>
         )}
 
@@ -62,12 +66,12 @@ export function SignalCard({ signal }: SignalCardProps) {
         {/* Free Tag or Subscribers Badge */}
         {Number(signal.price) === 0 ? (
           <div className="absolute top-3 right-3 bg-profit text-white text-xs font-bold px-2.5 py-0.5 rounded-full shadow-sm">
-            MIỄN PHÍ
+            {t.card.freeTag}
           </div>
         ) : (
           <div className="absolute bottom-3 right-3 inline-flex items-center gap-1 bg-slate-900/85 backdrop-blur-md text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full shadow-sm border border-white/15">
             <Users className="w-3 h-3 text-emerald-400" />
-            {signal.subscribers} người copy
+            {signal.subscribers} {t.card.copiers}
           </div>
         )}
       </div>
@@ -97,7 +101,7 @@ export function SignalCard({ signal }: SignalCardProps) {
           {/* Broker Server line */}
           <p className="text-[11px] text-slate-400 font-medium flex items-center gap-1 mb-2">
             <Server className="w-3 h-3 text-slate-400" />
-            Sàn gốc: <span className="font-mono text-slate-600">{signal.brokerServer}</span> • Vốn tối thiểu{' '}
+            {t.card.brokerServer} <span className="font-mono text-slate-600">{signal.brokerServer}</span> • {t.card.minCapital}{' '}
             <strong className="text-slate-700">${signal.minDeposit}</strong>
           </p>
 
@@ -111,14 +115,14 @@ export function SignalCard({ signal }: SignalCardProps) {
           {/* Signal Specific Live Metrics Box (Growth / Monthly / Max DD) */}
           <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-emerald-50/50 border border-emerald-100/80 mb-4">
             <div className="flex flex-col items-center justify-center text-center">
-              <span className="text-[10px] uppercase font-bold text-slate-400">Tăng trưởng</span>
+              <span className="text-[10px] uppercase font-bold text-slate-400">{t.card.growth}</span>
               <span className="text-xs font-extrabold text-profit mt-0.5">
                 +{signal.growthPercent}%
               </span>
             </div>
 
             <div className="flex flex-col items-center justify-center text-center border-x border-emerald-100 px-1">
-              <span className="text-[10px] uppercase font-bold text-slate-400">TB/Tháng</span>
+              <span className="text-[10px] uppercase font-bold text-slate-400">{t.card.monthlyAvg}</span>
               <span className="text-xs font-extrabold text-emerald-700 mt-0.5">
                 +{signal.monthlyAvg}%
               </span>
@@ -137,14 +141,14 @@ export function SignalCard({ signal }: SignalCardProps) {
             <div>
               <span className="text-[10px] text-slate-400 font-medium flex items-center gap-1">
                 <ShieldCheck className="w-3 h-3 text-emerald-500" />
-                {Number(signal.price) === 0 ? 'Copy miễn phí' : 'Phí đăng ký Copy'}
+                {Number(signal.price) === 0 ? t.card.freeCopy : t.card.copyFee}
               </span>
               <div className="flex items-baseline gap-1">
                 <span className="text-base font-black text-slate-900">
-                  {formatCurrency(signal.price)}
+                  {Number(signal.price) === 0 ? t.detail.freeLabel : formatCurrency(signal.price)}
                 </span>
                 {Number(signal.price) > 0 && (
-                  <span className="text-[11px] text-slate-400 font-medium">/tháng</span>
+                  <span className="text-[11px] text-slate-400 font-medium">{t.card.perMonth}</span>
                 )}
               </div>
             </div>
@@ -153,7 +157,7 @@ export function SignalCard({ signal }: SignalCardProps) {
               href={`/signals/${signal.slug}`}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white text-xs font-semibold transition-all duration-200 shadow-sm"
             >
-              Chi tiết
+              {t.card.detailsBtn}
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>

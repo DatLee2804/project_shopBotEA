@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { inquiriesApi } from '@/lib/api-client';
 import { useAuthStore } from '@/store/useAuthStore';
+import { useLanguage } from '@/components/LanguageProvider';
 import {
   Send,
   Download,
@@ -50,6 +51,7 @@ export function PurchasePlanSidebar({
   onToast,
 }: PurchasePlanSidebarProps) {
   const { user } = useAuthStore();
+  const { t } = useLanguage();
   const isIndicator = productType === 'INDICATOR';
   const isSignal = productType === 'SIGNAL';
   const basePrice = Number(price);
@@ -174,10 +176,10 @@ export function PurchasePlanSidebar({
           <div>
             <p className="text-[11px] text-slate-400 font-bold uppercase tracking-wider mb-0.5 flex items-center gap-1">
               <Headphones className="w-3.5 h-3.5 text-ocean-600" />
-              Tư vấn & Đăng ký thuê trực tiếp
+              {t.sidebar.eyebrow}
             </p>
             <h3 className="text-lg font-black text-slate-900">
-              Liên hệ thuê {productLabel}
+              {t.sidebar.headingPrefix} {productLabel}
             </h3>
           </div>
           <span className={`text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full ${badgeStyle}`}>
@@ -188,15 +190,15 @@ export function PurchasePlanSidebar({
         {/* Selected Product Summary Strip */}
         <div className="rounded-xl bg-slate-50 border border-slate-200/80 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
           <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase text-slate-400">Sản phẩm quan tâm</p>
+            <p className="text-[10px] font-bold uppercase text-slate-400">{t.sidebar.productInterest}</p>
             <p className="font-bold text-slate-800 truncate">{title}</p>
           </div>
           <div className="text-right flex-shrink-0">
-            <p className="text-[10px] text-slate-400">Giá tham khảo</p>
+            <p className="text-[10px] text-slate-400">{t.sidebar.refPrice}</p>
             <p className="font-black text-slate-900">
               {basePrice === 0
-                ? 'Miễn phí'
-                : `${formatCurrency(basePrice)}${isSignal ? '/tháng' : ''}`}
+                ? t.sidebar.free
+                : `${formatCurrency(basePrice)}${isSignal ? t.sidebar.perMonth : ''}`}
             </p>
           </div>
         </div>
@@ -208,11 +210,11 @@ export function PurchasePlanSidebar({
               <CheckCircle2 className="w-7 h-7" />
             </div>
             <div>
-              <h4 className="text-base font-black text-slate-900">Đã gửi yêu cầu thành công!</h4>
+              <h4 className="text-base font-black text-slate-900">{t.sidebar.successTitle}</h4>
               <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                Cảm ơn <strong>{submittedRequest.fullName}</strong>. Chuyên viên kỹ thuật OceanEA sẽ liên hệ qua số{' '}
-                <strong className="font-mono text-emerald-800">{submittedRequest.phone}</strong> trong vòng 15 phút để tư vấn gói{' '}
-                <strong>{submittedRequest.rentalPlan}</strong>.
+                <strong>{submittedRequest.fullName}</strong> •{' '}
+                <strong className="font-mono text-emerald-800">{submittedRequest.phone}</strong> •{' '}
+                <strong>{submittedRequest.rentalPlan}</strong>
               </p>
             </div>
             <Button
@@ -225,7 +227,7 @@ export function PurchasePlanSidebar({
                 setNote('');
               }}
             >
-              Gửi thêm yêu cầu khác
+              {t.sidebar.sendAnother}
             </Button>
           </div>
         ) : (
@@ -233,7 +235,7 @@ export function PurchasePlanSidebar({
           <form onSubmit={handleSubmit} className="space-y-3">
             <div>
               <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                Họ và tên *
+                {t.sidebar.fullName}
               </label>
               <div className="relative">
                 <UserIcon className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
@@ -242,7 +244,7 @@ export function PurchasePlanSidebar({
                   required
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  placeholder="VD: Nguyễn Văn A"
+                  placeholder={t.sidebar.fullNamePh}
                   className={`w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 ${focusRingStyle} transition-all`}
                 />
               </div>
@@ -251,7 +253,7 @@ export function PurchasePlanSidebar({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                  Số điện thoại / Zalo *
+                  {t.sidebar.phoneZalo}
                 </label>
                 <div className="relative">
                   <Phone className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
@@ -268,7 +270,7 @@ export function PurchasePlanSidebar({
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                  Telegram (nếu có)
+                  {t.sidebar.telegramOpt}
                 </label>
                 <div className="relative">
                   <Send className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
@@ -285,7 +287,7 @@ export function PurchasePlanSidebar({
 
             <div>
               <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                Email nhận hướng dẫn & License
+                {t.sidebar.emailLabel}
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
@@ -303,7 +305,7 @@ export function PurchasePlanSidebar({
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1 flex items-center gap-1">
                   <Clock className="w-3 h-3 text-slate-400" />
-                  Gói muốn thuê
+                  {t.sidebar.planLabel}
                 </label>
                 <select
                   value={rentalPlan}
@@ -312,18 +314,18 @@ export function PurchasePlanSidebar({
                 >
                   {isSignal ? (
                     <>
-                      <option value="Đăng ký Copy 1 Tháng">Copy 1 Tháng</option>
-                      <option value="Đăng ký Copy 3 Tháng">Copy 3 Tháng (-15%)</option>
-                      <option value="Đăng ký Copy 1 Năm">Copy 1 Năm (-25%)</option>
-                      <option value="Gói VIP Copy Trọn đời">VIP Copy Trọn đời</option>
+                      <option value="Đăng ký Copy 1 Tháng">{t.sidebar.planCopy1m}</option>
+                      <option value="Đăng ký Copy 3 Tháng">{t.sidebar.planCopy3m}</option>
+                      <option value="Đăng ký Copy 1 Năm">{t.sidebar.planCopy1y}</option>
+                      <option value="Gói VIP Copy Trọn đời">{t.sidebar.planCopyVip}</option>
                     </>
                   ) : (
                     <>
-                      <option value="Thuê 1 Tháng">Thuê 1 Tháng</option>
-                      <option value="Thuê 3 Tháng">Thuê 3 Tháng (-20%)</option>
-                      <option value="Thuê 1 Năm">Thuê 1 Năm</option>
-                      <option value="Mua bản quyền vĩnh viễn">Mua trọn đời</option>
-                      <option value="Cần tư vấn thêm">Cần tư vấn thêm</option>
+                      <option value="Thuê 1 Tháng">{t.sidebar.planRent1m}</option>
+                      <option value="Thuê 3 Tháng">{t.sidebar.planRent3m}</option>
+                      <option value="Thuê 1 Năm">{t.sidebar.planRent1y}</option>
+                      <option value="Mua bản quyền vĩnh viễn">{t.sidebar.planBuyout}</option>
+                      <option value="Cần tư vấn thêm">{t.sidebar.planConsult}</option>
                     </>
                   )}
                 </select>
@@ -332,17 +334,17 @@ export function PurchasePlanSidebar({
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1 flex items-center gap-1">
                   <Wallet className="w-3 h-3 text-slate-400" />
-                  Vốn dự kiến
+                  {t.sidebar.capitalLabel}
                 </label>
                 <select
                   value={capitalRange}
                   onChange={(e) => setCapitalRange(e.target.value)}
                   className={`w-full px-2.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 ${focusRingStyle}`}
                 >
-                  <option value="Dưới $500">Dưới $500</option>
+                  <option value="Dưới $500">{t.sidebar.capUnder500}</option>
                   <option value="$500 - $2,000">$500 - $2,000</option>
                   <option value="$2,000 - $10,000">$2,000 - $10,000</option>
-                  <option value="Trên $10,000 / Quỹ PropFirm">Trên $10,000 / Quỹ</option>
+                  <option value="Trên $10,000 / Quỹ PropFirm">{t.sidebar.capOver10k}</option>
                 </select>
               </div>
             </div>
@@ -350,13 +352,13 @@ export function PurchasePlanSidebar({
             <div>
               <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1 flex items-center gap-1">
                 <MessageSquare className="w-3 h-3 text-slate-400" />
-                Ghi chú (Sàn đang dùng, khung giờ gọi...)
+                {t.sidebar.noteLabel}
               </label>
               <textarea
                 rows={2}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder={`VD: Mình đang dùng sàn Exness ${platform}, muốn được hỗ trợ cài VPS & cấu hình an toàn...`}
+                placeholder={t.sidebar.notePh}
                 className={`w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 ${focusRingStyle} resize-none`}
               />
             </div>
@@ -370,7 +372,7 @@ export function PurchasePlanSidebar({
                 className={`w-full text-sm font-bold shadow-md ${ctaBtnStyle}`}
               >
                 <Send className="w-4 h-4" />
-                Gửi yêu cầu liên hệ thuê
+                {t.sidebar.submitBtn}
               </Button>
 
               {demoFileKey !== null && (
@@ -383,8 +385,8 @@ export function PurchasePlanSidebar({
                 >
                   <Download className="w-4 h-4" />
                   {isSignal
-                    ? `Tải EA Signal Copier (.${fileExt})`
-                    : `Tải bản Demo miễn phí (.${fileExt})`}
+                    ? `${t.sidebar.downloadCopier} (.${fileExt})`
+                    : `${t.sidebar.downloadDemo} (.${fileExt})`}
                 </Button>
               )}
             </div>
@@ -396,14 +398,14 @@ export function PurchasePlanSidebar({
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1.5">
               <Tag className="w-3.5 h-3.5 text-slate-400" />
-              Phiên bản hiện tại:
+              {t.sidebar.currentVersion}
             </span>
             <span className="font-mono font-bold text-slate-700">{version}</span>
           </div>
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1.5">
               <Calendar className="w-3.5 h-3.5 text-slate-400" />
-              Cập nhật gần nhất:
+              {t.sidebar.lastUpdated}
             </span>
             <span className="font-medium text-slate-700">{formatDate(updatedAt || createdAt)}</span>
           </div>
@@ -413,7 +415,7 @@ export function PurchasePlanSidebar({
         <div className="pt-3 border-t border-slate-100 space-y-1.5">
           <div className="flex items-center gap-2 text-xs text-slate-500">
             <ShieldCheck className="w-4 h-4 text-emerald-500 flex-shrink-0" />
-            <span>Hỗ trợ cài đặt 1-1 trên VPS từ đội ngũ công ty</span>
+            <span>{t.sidebar.trust1}</span>
           </div>
           <div className="flex items-center gap-2 text-xs text-slate-500">
             <Headphones
@@ -425,7 +427,7 @@ export function PurchasePlanSidebar({
                     : 'text-ocean-600'
               }`}
             />
-            <span>Phản hồi nhanh trong 15 phút qua Zalo / Telegram</span>
+            <span>{t.sidebar.trust2}</span>
           </div>
         </div>
       </div>
