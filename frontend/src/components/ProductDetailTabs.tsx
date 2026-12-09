@@ -16,6 +16,7 @@ import {
   SIGNAL_RISK_LABELS,
 } from '@/lib/fallback-data';
 import { useAuthStore } from '@/store/useAuthStore';
+import { useLanguage } from '@/components/LanguageProvider';
 import {
   Star,
   ShieldCheck,
@@ -164,6 +165,7 @@ export function ProductDetailTabs({
   onToast,
 }: ProductDetailTabsProps) {
   const { user, isAuthenticated } = useAuthStore();
+  const { t } = useLanguage();
   const isIndicator = productType === 'INDICATOR';
   const isSignal = productType === 'SIGNAL';
   const activeEntity = isSignal ? signal : isIndicator ? indicator : bot;
@@ -691,10 +693,10 @@ export function ProductDetailTabs({
   const relatedSignals = fallbackSignals.filter((s) => s.slug !== slug).slice(0, 3);
 
   const tabs: Array<{ key: DetailTabKey; label: string; count?: number }> = [
-    { key: 'OVERVIEW', label: 'Overview' },
-    { key: 'REVIEWS', label: 'Reviews', count: reviewsList.length },
-    { key: 'GUIDES', label: 'Hướng dẫn', count: guidesList.length },
-    { key: 'WHATS_NEW', label: "What's new", count: changelogItems.length + whatsNewPosts.length },
+    { key: 'OVERVIEW', label: t.detail.tabOverview },
+    { key: 'REVIEWS', label: t.detail.tabReviews, count: reviewsList.length },
+    { key: 'GUIDES', label: t.detail.tabGuides, count: guidesList.length },
+    { key: 'WHATS_NEW', label: t.detail.tabWhatsNew, count: changelogItems.length + whatsNewPosts.length },
   ];
 
   const accentBorder = isSignal
@@ -1191,17 +1193,17 @@ export function ProductDetailTabs({
             {/* Filter & Action Header */}
             <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
               <div className="flex items-center gap-3">
-                <span className="text-xs font-bold text-slate-500">Filter:</span>
+                <span className="text-xs font-bold text-slate-500">{t.detail.filterLabel}</span>
                 <select
                   value={reviewSort}
                   onChange={(e) => setReviewSort(e.target.value as 'newest' | 'highest')}
                   className="text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-slate-800 focus:outline-none"
                 >
-                  <option value="newest">Mới nhất (New)</option>
-                  <option value="highest">Đánh giá cao nhất (Positive)</option>
+                  <option value="newest">{t.detail.sortNewest}</option>
+                  <option value="highest">{t.detail.sortHighest}</option>
                 </select>
                 <span className="text-xs text-slate-400">
-                  Điểm trung bình: <strong className="text-slate-800">{avgRating} / 5.0</strong>
+                  {t.detail.avgScore} <strong className="text-slate-800">{avgRating} / 5.0</strong>
                 </span>
               </div>
 
@@ -1214,7 +1216,7 @@ export function ProductDetailTabs({
                     setShowReviewForm(false);
                     onToast({
                       type: 'error',
-                      message: 'Bạn cần đăng nhập tài khoản trước khi viết đánh giá!',
+                      message: t.detail.loginToReviewTitle,
                     });
                     return;
                   }
@@ -1223,7 +1225,7 @@ export function ProductDetailTabs({
                 }}
               >
                 <Star className="w-3.5 h-3.5 text-amber-500" />
-                Viết đánh giá của bạn
+                {t.detail.writeReview}
               </Button>
             </div>
 
@@ -1242,22 +1244,22 @@ export function ProductDetailTabs({
                   </div>
                   <div>
                     <p className="text-xs sm:text-sm font-bold text-slate-900">
-                      Đăng nhập để gửi đánh giá &amp; bình luận sản phẩm
+                      {t.detail.loginToReviewTitle}
                     </p>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      Để đảm bảo đánh giá minh bạch từ khách hàng thực, vui lòng đăng nhập tài khoản ShopBotAZ của bạn.
+                      {t.detail.loginToReviewSub}
                     </p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2 flex-shrink-0">
                   <Link href="/login">
                     <Button variant="primary" size="sm">
-                      Đăng nhập ngay
+                      {t.detail.loginNow}
                     </Button>
                   </Link>
                   <Link href="/register">
                     <Button variant="outline" size="sm">
-                      Đăng ký
+                      {t.detail.register}
                     </Button>
                   </Link>
                 </div>
@@ -1371,15 +1373,11 @@ export function ProductDetailTabs({
               <div className="flex items-center gap-2">
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-ocean-600 text-white font-bold">
                   <BookOpen className="w-3.5 h-3.5" />
-                  {guidesList.length} bài hướng dẫn
+                  {guidesList.length} {t.detail.guidesCountLabel}
                 </span>
-                <span className="text-slate-500">
-                  Tài liệu cài đặt, ảnh minh họa &amp; file Preset cấu hình chuẩn
-                </span>
+                <span className="text-slate-500">{t.detail.guidesSub}</span>
               </div>
-              <span className="text-[11px] text-slate-400 italic">
-                Biên soạn chính thức bởi Quản trị viên ShopBotAZ
-              </span>
+              <span className="text-[11px] text-slate-400 italic">{t.detail.guidesAuthorNote}</span>
             </div>
 
             {/* Guide Posts List */}
@@ -1655,9 +1653,7 @@ export function ProductDetailTabs({
               ) : (
                 <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-2.5 text-xs text-slate-500">
                   <ShieldCheck className="w-4 h-4 text-ocean-600 flex-shrink-0" />
-                  <span>
-                    Mục <strong>Hướng dẫn</strong> chỉ dành cho Quản trị viên ShopBotAZ đăng tải tài liệu chính thức, hình ảnh minh họa và file cấu hình (.set).
-                  </span>
+                  <span>{t.detail.adminGuideNotice}</span>
                 </div>
               )}
             </div>
@@ -1949,9 +1945,7 @@ export function ProductDetailTabs({
               ) : (
                 <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-2.5 text-xs text-slate-500">
                   <ShieldCheck className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                  <span>
-                    Mục <strong>What&apos;s new</strong> chỉ dành cho Quản trị viên ShopBotAZ đăng tải lịch sử cập nhật phiên bản, ảnh minh họa và file phát hành mới.
-                  </span>
+                  <span>{t.detail.adminWhatsNewNotice}</span>
                 </div>
               )}
             </div>

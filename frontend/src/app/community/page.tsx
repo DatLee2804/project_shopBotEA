@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useLanguage } from '@/components/LanguageProvider';
 import {
   CommunityLink,
   CommunityPlatform,
@@ -80,6 +81,7 @@ function getPlatformTheme(platform: CommunityPlatform) {
 }
 
 export default function CommunityBioPage() {
+  const { t } = useLanguage();
   const [links, setLinks] = useState<CommunityLink[]>(DEFAULT_COMMUNITY_LINKS);
   const [copiedBioUrl, setCopiedBioUrl] = useState(false);
 
@@ -107,7 +109,7 @@ export default function CommunityBioPage() {
             className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-ocean-700 bg-white/90 px-3 py-2 rounded-full border border-slate-200 shadow-sm transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Quay lại Cửa hàng</span>
+            <span>{t.community.backToStore}</span>
           </Link>
 
           <button
@@ -118,12 +120,12 @@ export default function CommunityBioPage() {
             {copiedBioUrl ? (
               <>
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Đã sao chép!</span>
+                <span>{t.community.copied}</span>
               </>
             ) : (
               <>
                 <Share2 className="w-3.5 h-3.5" />
-                <span>Chia sẻ trang Bio</span>
+                <span>{t.community.shareBio}</span>
               </>
             )}
           </button>
@@ -140,15 +142,13 @@ export default function CommunityBioPage() {
 
             <div className="inline-flex items-center gap-1.5">
               <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-                Cộng đồng Hỗ trợ ShopBotAZ
+                {t.community.title}
               </h1>
               <CheckCircle2 className="w-5 h-5 text-ocean-600 fill-ocean-100" />
             </div>
 
             <p className="text-xs sm:text-sm text-slate-600 max-w-md mt-2 leading-relaxed">
-              Kết nối trực tiếp với hệ thống kênh chính thức của công ty để nhận file cấu hình{' '}
-              <code className="font-mono text-ocean-700 font-bold">.set</code>, hỗ trợ cài đặt VPS
-              và cập nhật tín hiệu giao dịch mỗi ngày.
+              {t.community.subtitle}
             </p>
 
             {/* Trust Stats */}
@@ -156,17 +156,17 @@ export default function CommunityBioPage() {
               <div className="flex flex-col items-center">
                 <Users className="w-4 h-4 text-ocean-600 mb-1" />
                 <span className="text-sm font-black text-slate-900">12,000+</span>
-                <span className="text-[11px] text-slate-500">Trader tham gia</span>
+                <span className="text-[11px] text-slate-500">{t.community.pill2}</span>
               </div>
               <div className="flex flex-col items-center border-x border-slate-100">
                 <Headphones className="w-4 h-4 text-emerald-600 mb-1" />
                 <span className="text-sm font-black text-slate-900">24/7</span>
-                <span className="text-[11px] text-slate-500">Hỗ trợ kỹ thuật</span>
+                <span className="text-[11px] text-slate-500">{t.community.pill1}</span>
               </div>
               <div className="flex flex-col items-center">
                 <ShieldCheck className="w-4 h-4 text-amber-600 mb-1" />
-                <span className="text-sm font-black text-slate-900">Chính chủ</span>
-                <span className="text-[11px] text-slate-500">Kênh xác thực</span>
+                <span className="text-sm font-black text-slate-900">Official</span>
+                <span className="text-[11px] text-slate-500">{t.community.pill3}</span>
               </div>
             </div>
           </div>

@@ -1,52 +1,94 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { authApi } from '@/lib/api-client';
 import { useAuthStore } from '@/store/useAuthStore';
+import { useLanguage } from '@/components/LanguageProvider';
+import { FlagIcon } from '@/components/FlagIcon';
 import { Button } from '@/components/ui/Button';
 import { Toast } from '@/components/ui/Toast';
-import { Compass, Lock, Mail, User, Phone, ArrowRight, ShieldCheck } from 'lucide-react';
+import {
+  Compass,
+  Lock,
+  Mail,
+  User,
+  Phone,
+  ArrowRight,
+  ShieldCheck,
+  ChevronDown,
+  Search,
+  Check,
+} from 'lucide-react';
 
-const COUNTRY_CODES = [
-  { code: '+84', flag: '🇻🇳', name: 'Vietnam', short: 'VN' },
-  { code: '+1', flag: '🇺🇸', name: 'United States', short: 'US' },
-  { code: '+44', flag: '🇬🇧', name: 'United Kingdom', short: 'UK' },
-  { code: '+65', flag: '🇸🇬', name: 'Singapore', short: 'SG' },
-  { code: '+61', flag: '🇦🇺', name: 'Australia', short: 'AU' },
-  { code: '+81', flag: '🇯🇵', name: 'Japan', short: 'JP' },
-  { code: '+82', flag: '🇰🇷', name: 'South Korea', short: 'KR' },
-  { code: '+66', flag: '🇹🇭', name: 'Thailand', short: 'TH' },
-  { code: '+60', flag: '🇲🇾', name: 'Malaysia', short: 'MY' },
-  { code: '+62', flag: '🇮🇩', name: 'Indonesia', short: 'ID' },
-  { code: '+63', flag: '🇵🇭', name: 'Philippines', short: 'PH' },
-  { code: '+91', flag: '🇮🇳', name: 'India', short: 'IN' },
-  { code: '+852', flag: '🇭🇰', name: 'Hong Kong', short: 'HK' },
-  { code: '+886', flag: '🇹🇼', name: 'Taiwan', short: 'TW' },
-  { code: '+86', flag: '🇨🇳', name: 'China', short: 'CN' },
-  { code: '+49', flag: '🇩🇪', name: 'Germany', short: 'DE' },
-  { code: '+33', flag: '🇫🇷', name: 'France', short: 'FR' },
-  { code: '+1-CA', flag: '🇨🇦', name: 'Canada (+1)', short: 'CA', dial: '+1' },
-  { code: '+971', flag: '🇦🇪', name: 'UAE', short: 'AE' },
-  { code: '+7', flag: '🇷🇺', name: 'Russia', short: 'RU' },
-  { code: '+55', flag: '🇧🇷', name: 'Brazil', short: 'BR' },
+interface CountryDialOption {
+  id: string;
+  iso: string;
+  dial: string;
+  name: string;
+}
+
+const COUNTRY_CODES: CountryDialOption[] = [
+  { id: 'VN', iso: 'vn', dial: '+84', name: 'Vietnam' },
+  { id: 'US', iso: 'us', dial: '+1', name: 'United States' },
+  { id: 'CN', iso: 'cn', dial: '+86', name: 'China' },
+  { id: 'GB', iso: 'gb', dial: '+44', name: 'United Kingdom' },
+  { id: 'SG', iso: 'sg', dial: '+65', name: 'Singapore' },
+  { id: 'AU', iso: 'au', dial: '+61', name: 'Australia' },
+  { id: 'JP', iso: 'jp', dial: '+81', name: 'Japan' },
+  { id: 'KR', iso: 'kr', dial: '+82', name: 'South Korea' },
+  { id: 'TH', iso: 'th', dial: '+66', name: 'Thailand' },
+  { id: 'MY', iso: 'my', dial: '+60', name: 'Malaysia' },
+  { id: 'ID', iso: 'id', dial: '+62', name: 'Indonesia' },
+  { id: 'PH', iso: 'ph', dial: '+63', name: 'Philippines' },
+  { id: 'IN', iso: 'in', dial: '+91', name: 'India' },
+  { id: 'HK', iso: 'hk', dial: '+852', name: 'Hong Kong' },
+  { id: 'TW', iso: 'tw', dial: '+886', name: 'Taiwan' },
+  { id: 'DE', iso: 'de', dial: '+49', name: 'Germany' },
+  { id: 'FR', iso: 'fr', dial: '+33', name: 'France' },
+  { id: 'CA', iso: 'ca', dial: '+1', name: 'Canada' },
+  { id: 'AE', iso: 'ae', dial: '+971', name: 'UAE' },
+  { id: 'RU', iso: 'ru', dial: '+7', name: 'Russia' },
+  { id: 'BR', iso: 'br', dial: '+55', name: 'Brazil' },
 ];
 
 export default function RegisterPage() {
   const router = useRouter();
   const { setAuth } = useAuthStore();
+  const { t } = useLanguage();
   const [fullName, setFullName] = useState('');
-  const [countryKey, setCountryKey] = useState('+84');
+  const [countryId, setCountryId] = useState('VN');
+  const [countryOpen, setCountryOpen] = useState(false);
+  const [countrySearch, setCountrySearch] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
 
-  const selectedCountry = COUNTRY_CODES.find((c) => c.code === countryKey) || COUNTRY_CODES[0];
-  const dialCode = selectedCountry.dial || selectedCountry.code;
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setCountryOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const selectedCountry = COUNTRY_CODES.find((c) => c.id === countryId) || COUNTRY_CODES[0];
+  const filteredCountries = COUNTRY_CODES.filter((c) => {
+    const q = countrySearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      c.name.toLowerCase().includes(q) ||
+      c.dial.includes(q) ||
+      c.id.toLowerCase().includes(q)
+    );
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -67,7 +109,7 @@ export default function RegisterPage() {
       return;
     }
 
-    const formattedPhone = `${dialCode} ${cleanedPhone}`;
+    const formattedPhone = `${selectedCountry.dial} ${cleanedPhone}`;
 
     setIsLoading(true);
     try {
@@ -99,8 +141,8 @@ export default function RegisterPage() {
           <div className="inline-flex w-12 h-12 rounded-2xl bg-gradient-to-br from-ocean-600 to-ocean-900 items-center justify-center text-white mb-3 shadow-md">
             <Compass className="w-6 h-6 text-sky-200" />
           </div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Tạo tài khoản ShopBotAZ</h1>
-          <p className="text-xs text-slate-500 mt-1">Đăng ký để mua và thuê Bot/Indicator &amp; Signal chính thức</p>
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight">{t.auth.registerTitle}</h1>
+          <p className="text-xs text-slate-500 mt-1">{t.auth.registerSub}</p>
         </div>
 
         {errorMsg && (
@@ -111,7 +153,9 @@ export default function RegisterPage() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">Họ và tên</label>
+            <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+              {t.auth.fullName}
+            </label>
             <div className="relative">
               <User className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
               <input
@@ -125,23 +169,72 @@ export default function RegisterPage() {
             </div>
           </div>
 
+          {/* International Phone Field with Real Country Flags */}
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">
-              Số điện thoại (Quốc tế)
+              {t.auth.phoneIntl}
             </label>
             <div className="flex gap-2">
-              <select
-                aria-label="Chọn mã quốc gia"
-                value={countryKey}
-                onChange={(e) => setCountryKey(e.target.value)}
-                className="w-[138px] sm:w-[152px] flex-shrink-0 px-2.5 py-2.5 text-xs sm:text-sm font-semibold bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-ocean-600 focus:border-transparent transition-all cursor-pointer"
-              >
-                {COUNTRY_CODES.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.flag} {c.short} ({c.dial || c.code})
-                  </option>
-                ))}
-              </select>
+              <div className="relative flex-shrink-0" ref={dropdownRef}>
+                <button
+                  type="button"
+                  onClick={() => setCountryOpen(!countryOpen)}
+                  className="h-full min-w-[118px] sm:min-w-[126px] flex items-center justify-between gap-2 px-3 py-2.5 text-xs sm:text-sm font-bold bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-ocean-600 transition-all"
+                >
+                  <span className="flex items-center gap-2">
+                    <FlagIcon code={selectedCountry.iso} className="w-5 h-3.5 rounded-[2px] flex-shrink-0" />
+                    <span className="text-slate-800">{selectedCountry.dial}</span>
+                  </span>
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
+                </button>
+
+                {countryOpen && (
+                  <div className="absolute left-0 mt-1.5 w-64 bg-white rounded-2xl shadow-2xl border border-slate-200 z-50 overflow-hidden">
+                    <div className="p-2 border-b border-slate-100">
+                      <div className="relative">
+                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={countrySearch}
+                          onChange={(e) => setCountrySearch(e.target.value)}
+                          placeholder={t.auth.searchCountry}
+                          className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-ocean-600"
+                        />
+                      </div>
+                    </div>
+                    <div className="max-h-56 overflow-y-auto py-1">
+                      {filteredCountries.map((c) => {
+                        const isSelected = c.id === countryId;
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => {
+                              setCountryId(c.id);
+                              setCountryOpen(false);
+                              setCountrySearch('');
+                            }}
+                            className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-xs transition-colors ${
+                              isSelected
+                                ? 'bg-ocean-50 text-ocean-700 font-bold'
+                                : 'text-slate-700 hover:bg-slate-50 font-medium'
+                            }`}
+                          >
+                            <span className="flex items-center gap-2.5 min-w-0">
+                              <FlagIcon code={c.iso} className="w-5 h-3.5 rounded-[2px] flex-shrink-0" />
+                              <span className="truncate">{c.name}</span>
+                            </span>
+                            <span className="flex items-center gap-1.5 flex-shrink-0 font-mono text-slate-500">
+                              <span>{c.dial}</span>
+                              {isSelected && <Check className="w-3.5 h-3.5 text-ocean-600" />}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
 
               <div className="relative flex-1 min-w-0">
                 <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
@@ -155,9 +248,13 @@ export default function RegisterPage() {
                 />
               </div>
             </div>
-            <p className="text-[11px] text-slate-400 mt-1">
-              Mã vùng đang chọn: <strong className="text-slate-600">{selectedCountry.flag} {selectedCountry.name} ({dialCode})</strong>
-            </p>
+            <div className="flex items-center gap-1.5 text-[11px] text-slate-400 mt-1.5">
+              <span>{t.auth.selectedRegion}</span>
+              <FlagIcon code={selectedCountry.iso} className="w-4 h-2.5 rounded-[1px]" />
+              <strong className="text-slate-600">
+                {selectedCountry.name} ({selectedCountry.dial})
+              </strong>
+            </div>
           </div>
 
           <div>
@@ -176,7 +273,9 @@ export default function RegisterPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">Mật khẩu</label>
+            <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+              {t.auth.password}
+            </label>
             <div className="relative">
               <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
               <input
@@ -184,14 +283,16 @@ export default function RegisterPage() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Tối thiểu 8 ký tự"
+                placeholder="••••••••"
                 className="w-full pl-9 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-ocean-600 focus:border-transparent transition-all"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">Xác nhận mật khẩu</label>
+            <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+              {t.auth.confirmPassword}
+            </label>
             <div className="relative">
               <ShieldCheck className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
               <input
@@ -199,23 +300,23 @@ export default function RegisterPage() {
                 required
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Nhập lại mật khẩu"
+                placeholder="••••••••"
                 className="w-full pl-9 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-ocean-600 focus:border-transparent transition-all"
               />
             </div>
           </div>
 
           <Button type="submit" variant="primary" size="lg" className="w-full mt-2" isLoading={isLoading}>
-            Tạo tài khoản
+            {t.auth.createAccountBtn}
             <ArrowRight className="w-4 h-4 ml-1" />
           </Button>
         </form>
 
         <div className="mt-6 text-center">
           <p className="text-xs text-slate-500">
-            Đã có tài khoản?{' '}
+            {t.auth.haveAccount}{' '}
             <Link href="/login" className="font-bold text-ocean-600 hover:underline">
-              Đăng nhập
+              {t.auth.loginLink}
             </Link>
           </p>
         </div>

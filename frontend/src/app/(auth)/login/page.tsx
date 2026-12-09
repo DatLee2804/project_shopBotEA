@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { authApi } from '@/lib/api-client';
 import { useAuthStore } from '@/store/useAuthStore';
+import { useLanguage } from '@/components/LanguageProvider';
 import { Button } from '@/components/ui/Button';
 import { Toast } from '@/components/ui/Toast';
 import { Compass, Lock, Mail, ArrowRight } from 'lucide-react';
@@ -12,6 +13,7 @@ import { Compass, Lock, Mail, ArrowRight } from 'lucide-react';
 export default function LoginPage() {
   const router = useRouter();
   const { setAuth } = useAuthStore();
+  const { t } = useLanguage();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -108,8 +110,8 @@ export default function LoginPage() {
           <div className="inline-flex w-12 h-12 rounded-2xl bg-gradient-to-br from-ocean-600 to-ocean-900 items-center justify-center text-white mb-3 shadow-md">
             <Compass className="w-6 h-6 text-sky-200" />
           </div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Đăng nhập ShopBotAZ</h1>
-          <p className="text-xs text-slate-500 mt-1">Truy cập kho License và sản phẩm Bot/Indicator công ty</p>
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight">{t.auth.loginTitle}</h1>
+          <p className="text-xs text-slate-500 mt-1">{t.auth.loginSub}</p>
         </div>
 
         {errorMsg && (
@@ -121,7 +123,7 @@ export default function LoginPage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">
-              Email / Tài khoản
+              {t.auth.emailOrUser}
             </label>
             <div className="relative">
               <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
@@ -137,7 +139,7 @@ export default function LoginPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">Mật khẩu</label>
+            <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">{t.auth.password}</label>
             <div className="relative">
               <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
               <input
@@ -152,7 +154,7 @@ export default function LoginPage() {
           </div>
 
           <Button type="submit" variant="primary" size="lg" className="w-full mt-2" isLoading={isLoading}>
-            Đăng nhập ngay
+            {t.auth.loginBtn}
             <ArrowRight className="w-4 h-4 ml-1" />
           </Button>
         </form>
@@ -182,9 +184,9 @@ export default function LoginPage() {
 
         <div className="mt-6 text-center">
           <p className="text-xs text-slate-500">
-            Chưa có tài khoản?{' '}
+            {t.auth.noAccount}{' '}
             <Link href="/register" className="font-bold text-ocean-600 hover:underline">
-              Đăng ký ngay
+              {t.auth.registerNow}
             </Link>
           </p>
         </div>

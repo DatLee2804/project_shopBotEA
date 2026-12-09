@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useLanguage } from './LanguageProvider';
 import {
   Filter,
   SlidersHorizontal,
@@ -15,6 +16,7 @@ import {
 export function FilterBar() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { t } = useLanguage();
 
   const currentType = searchParams.get('type') || 'ALL';
   const currentPlatform = searchParams.get('platform') || 'ALL';
@@ -34,32 +36,32 @@ export function FilterBar() {
   };
 
   const productTypes = [
-    { label: 'Tất cả sản phẩm', value: 'ALL', icon: LayoutGrid, activeClass: 'bg-slate-900 text-white' },
-    { label: 'Chỉ Bot EA (Tự động)', value: 'BOT_EA', icon: BotIcon, activeClass: 'bg-ocean-600 text-white' },
-    { label: 'Chỉ Indicator (Chỉ báo)', value: 'INDICATOR', icon: Activity, activeClass: 'bg-indigo-600 text-white' },
-    { label: 'Chỉ Signal (Tín hiệu)', value: 'SIGNAL', icon: Radio, activeClass: 'bg-emerald-600 text-white' },
+    { label: t.filter.allProducts, value: 'ALL', icon: LayoutGrid, activeClass: 'bg-slate-900 text-white' },
+    { label: t.filter.onlyBot, value: 'BOT_EA', icon: BotIcon, activeClass: 'bg-ocean-600 text-white' },
+    { label: t.filter.onlyInd, value: 'INDICATOR', icon: Activity, activeClass: 'bg-indigo-600 text-white' },
+    { label: t.filter.onlySig, value: 'SIGNAL', icon: Radio, activeClass: 'bg-emerald-600 text-white' },
   ];
 
   const platforms = [
-    { label: 'Tất cả nền tảng', value: 'ALL' },
+    { label: t.filter.allPlatforms, value: 'ALL' },
     { label: 'MetaTrader 5 (MT5)', value: 'MT5' },
     { label: 'MetaTrader 4 (MT4)', value: 'MT4' },
-    { label: 'Hỗ trợ cả MT4 & MT5', value: 'BOTH' },
+    { label: t.filter.bothPlatforms, value: 'BOTH' },
   ];
 
   const sorts = [
-    { label: 'Mới nhất', value: 'newest' },
-    { label: 'Giá tăng dần', value: 'price_asc' },
-    { label: 'Hiệu suất cao nhất', value: 'popular' },
+    { label: t.filter.newest, value: 'newest' },
+    { label: t.filter.priceAsc, value: 'price_asc' },
+    { label: t.filter.popular, value: 'popular' },
   ];
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm mb-10 space-y-3.5">
-      {/* Row 1: Product Type Switcher (Bot EA vs Indicator vs Signal) */}
+      {/* Row 1: Product Type Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-bold text-slate-400 uppercase tracking-wider mr-1">
-            Loại sản phẩm:
+            {t.filter.productType}
           </span>
           {productTypes.map((pt) => {
             const Icon = pt.icon;
@@ -84,7 +86,7 @@ export function FilterBar() {
         {/* Quick Jump Links when viewing ALL */}
         {currentType === 'ALL' && (
           <div className="hidden xl:flex items-center gap-2 text-xs">
-            <span className="text-slate-400">Đi nhanh tới:</span>
+            <span className="text-slate-400">{t.filter.jumpTo}</span>
             <a
               href="#bots-section"
               className="font-semibold text-ocean-700 bg-ocean-50 hover:bg-ocean-100 px-2.5 py-1 rounded-lg transition-colors"
@@ -112,7 +114,7 @@ export function FilterBar() {
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-bold text-slate-400 uppercase tracking-wider mr-1 flex items-center gap-1.5">
             <Filter className="w-3.5 h-3.5 text-ocean-600" />
-            Nền tảng:
+            {t.filter.platform}
           </span>
           {platforms.map((p) => {
             const isActive = currentPlatform === p.value;
@@ -137,14 +139,14 @@ export function FilterBar() {
             <div className="flex items-center justify-between sm:justify-start gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 sm:py-1.5">
               <div className="flex items-center gap-1.5">
                 <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
-                <span className="text-xs text-slate-500 font-medium">Winrate EA:</span>
+                <span className="text-xs text-slate-500 font-medium">{t.filter.winrateEa}</span>
               </div>
               <select
                 value={currentMinWinRate}
                 onChange={(e) => updateFilter('minWinRate', e.target.value)}
                 className="bg-transparent text-xs font-semibold text-slate-800 focus:outline-none cursor-pointer"
               >
-                <option value="">Tất cả</option>
+                <option value="">{t.filter.all}</option>
                 <option value="60">&gt;= 60%</option>
                 <option value="70">&gt;= 70%</option>
                 <option value="80">&gt;= 80%</option>
@@ -155,7 +157,7 @@ export function FilterBar() {
           <div className="flex items-center justify-between sm:justify-start gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 sm:py-1.5">
             <div className="flex items-center gap-1.5">
               <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
-              <span className="text-xs text-slate-500 font-medium">Sắp xếp:</span>
+              <span className="text-xs text-slate-500 font-medium">{t.filter.sort}</span>
             </div>
             <select
               value={currentSort}
