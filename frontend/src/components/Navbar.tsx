@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/useAuthStore';
+import { useTheme } from './ThemeProvider';
 import { Button } from './ui/Button';
 import {
   Compass,
@@ -18,11 +19,14 @@ import {
   Users,
   Menu,
   X,
+  Sun,
+  Moon,
 } from 'lucide-react';
 
 export function Navbar() {
   const router = useRouter();
   const { user, isAuthenticated, logout } = useAuthStore();
+  const { theme, mounted: themeMounted, toggleTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -120,6 +124,21 @@ export function Navbar() {
             <span>Cộng đồng</span>
           </Link>
 
+          {/* Light / Dark Mode Toggle (Desktop) */}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Chuyển sang chế độ Sáng' : 'Chuyển sang chế độ Tối'}
+            title={theme === 'dark' ? 'Chế độ Sáng (Light Mode)' : 'Chế độ Tối (Dark Mode)'}
+            className="p-2 rounded-xl text-slate-600 hover:text-ocean-600 hover:bg-slate-100 border border-slate-200/80 transition-colors ml-1"
+          >
+            {themeMounted && theme === 'dark' ? (
+              <Sun className="w-4 h-4 text-amber-400" />
+            ) : (
+              <Moon className="w-4 h-4 text-slate-600" />
+            )}
+          </button>
+
           {mounted && isAuthenticated ? (
             <>
               <Link
@@ -212,8 +231,20 @@ export function Navbar() {
           )}
         </nav>
 
-        {/* Mobile / Tablet Quick Actions + Hamburger (< lg) */}
+        {/* Mobile / Tablet Quick Actions + Theme Toggle + Hamburger (< lg) */}
         <div className="flex lg:hidden items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Chuyển sang chế độ Sáng' : 'Chuyển sang chế độ Tối'}
+            className="p-2 rounded-xl text-slate-700 hover:bg-slate-100 border border-slate-200/80 transition-colors"
+          >
+            {themeMounted && theme === 'dark' ? (
+              <Sun className="w-4 h-4 text-amber-400" />
+            ) : (
+              <Moon className="w-4 h-4 text-slate-600" />
+            )}
+          </button>
           {mounted && isAuthenticated && user?.role === 'ADMIN' && (
             <Link
               href="/dashboard/admin"

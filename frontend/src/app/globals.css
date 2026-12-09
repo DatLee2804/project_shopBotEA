@@ -7,6 +7,12 @@
   --foreground: #0f172a;
 }
 
+html.dark {
+  --background: #0b1120;
+  --foreground: #f1f5f9;
+  color-scheme: dark;
+}
+
 body {
   color: var(--foreground);
   background: var(--background);
@@ -33,3 +39,256 @@ body {
   background: #94a3b8;
 }
 
+html.dark ::-webkit-scrollbar-track {
+  background: #0f172a;
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background: #334155;
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+/* ===================================================================== */
+/* GLOBAL DARK MODE OVERRIDES (ShopBotAZ Light / Dark Theme Support)     */
+/* ===================================================================== */
+html.dark .bg-canvas {
+  background-color: #0b1120 !important;
+}
+
+html.dark .bg-white {
+  background-color: #111827 !important;
+}
+
+html.dark .bg-white\/95,
+html.dark .bg-white\/90 {
+  background-color: rgba(15, 23, 42, 0.92) !important;
+}
+
+html.dark .bg-slate-50,
+html.dark .bg-slate-50\/80,
+html.dark .bg-slate-50\/70 {
+  background-color: #162033 !important;
+}
+
+html.dark .bg-slate-100,
+html.dark .bg-slate-100\/90 {
+  background-color: #1e293b !important;
+}
+
+html.dark .bg-slate-200\/50 {
+  background-color: rgba(30, 41, 59, 0.7) !important;
+}
+
+/* Hero & Section Light Gradients -> Sleek Dark Gradients */
+html.dark .from-slate-50,
+html.dark .from-ocean-50,
+html.dark .from-ocean-100\/70 {
+  --tw-gradient-from: #0f172a var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgb(15 23 42 / 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+
+html.dark .from-indigo-50\/60 {
+  --tw-gradient-from: rgba(49, 46, 129, 0.28) var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgb(17 24 39 / 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+
+html.dark .from-emerald-50\/60 {
+  --tw-gradient-from: rgba(6, 78, 59, 0.28) var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgb(17 24 39 / 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+
+html.dark .via-ocean-50\/70,
+html.dark .via-slate-50,
+html.dark .via-white {
+  --tw-gradient-to: rgb(15 23 42 / 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), #111827 var(--tw-gradient-via-position), var(--tw-gradient-to) !important;
+}
+
+html.dark .to-indigo-50\/50,
+html.dark .to-white,
+html.dark .to-canvas {
+  --tw-gradient-to: #0b1120 var(--tw-gradient-to-position) !important;
+}
+
+/* Soft tinted metric / badge boxes */
+html.dark .bg-ocean-50,
+html.dark .bg-ocean-50\/70 {
+  background-color: rgba(2, 132, 199, 0.16) !important;
+}
+
+html.dark .bg-ocean-100 {
+  background-color: rgba(2, 132, 199, 0.24) !important;
+}
+
+html.dark .bg-indigo-50,
+html.dark .bg-indigo-50\/80 {
+  background-color: rgba(99, 102, 241, 0.16) !important;
+}
+
+html.dark .bg-indigo-100 {
+  background-color: rgba(99, 102, 241, 0.24) !important;
+}
+
+html.dark .bg-emerald-50,
+html.dark .bg-emerald-50\/90,
+html.dark .bg-emerald-50\/80,
+html.dark .bg-profit-bg {
+  background-color: rgba(16, 185, 129, 0.15) !important;
+}
+
+html.dark .bg-emerald-100 {
+  background-color: rgba(16, 185, 129, 0.24) !important;
+}
+
+html.dark .bg-teal-50,
+html.dark .bg-teal-50\/80 {
+  background-color: rgba(20, 184, 166, 0.15) !important;
+}
+
+html.dark .bg-violet-50\/80 {
+  background-color: rgba(139, 92, 246, 0.16) !important;
+}
+
+html.dark .bg-amber-50,
+html.dark .bg-drawdown-bg {
+  background-color: rgba(245, 158, 11, 0.14) !important;
+}
+
+html.dark .bg-amber-100 {
+  background-color: rgba(245, 158, 11, 0.24) !important;
+}
+
+html.dark .bg-rose-50 {
+  background-color: rgba(244, 63, 94, 0.15) !important;
+}
+
+/* Text Colors */
+html.dark .text-slate-900 {
+  color: #f8fafc !important;
+}
+
+html.dark .text-slate-800 {
+  color: #e2e8f0 !important;
+}
+
+html.dark .text-slate-700 {
+  color: #cbd5e1 !important;
+}
+
+html.dark .text-slate-600 {
+  color: #94a3b8 !important;
+}
+
+html.dark .text-slate-500 {
+  color: #94a3b8 !important;
+}
+
+html.dark .text-ocean-900,
+html.dark .text-ocean-800 {
+  color: #7dd3fc !important;
+}
+
+html.dark .text-ocean-700 {
+  color: #38bdf8 !important;
+}
+
+html.dark .text-indigo-800,
+html.dark .text-indigo-700 {
+  color: #a5b4fc !important;
+}
+
+html.dark .text-emerald-800,
+html.dark .text-emerald-700 {
+  color: #6ee7b7 !important;
+}
+
+html.dark .text-teal-900,
+html.dark .text-teal-800 {
+  color: #5eead4 !important;
+}
+
+html.dark .text-violet-900,
+html.dark .text-violet-700 {
+  color: #c4b5fd !important;
+}
+
+html.dark .text-amber-800,
+html.dark .text-amber-700 {
+  color: #fcd34d !important;
+}
+
+/* Borders */
+html.dark .border-slate-200,
+html.dark .border-slate-200\/90,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-200\/70,
+html.dark .border-slate-300 {
+  border-color: #1e293b !important;
+}
+
+html.dark .border-slate-100 {
+  border-color: rgba(51, 65, 85, 0.55) !important;
+}
+
+html.dark .border-ocean-100,
+html.dark .border-ocean-100\/80,
+html.dark .border-ocean-200,
+html.dark .border-ocean-200\/80,
+html.dark .border-ocean-200\/60 {
+  border-color: rgba(56, 189, 248, 0.22) !important;
+}
+
+html.dark .border-indigo-100,
+html.dark .border-indigo-200 {
+  border-color: rgba(129, 140, 248, 0.25) !important;
+}
+
+html.dark .border-emerald-100,
+html.dark .border-emerald-200,
+html.dark .border-emerald-200\/80 {
+  border-color: rgba(52, 211, 153, 0.25) !important;
+}
+
+html.dark .border-amber-200,
+html.dark .border-amber-300 {
+  border-color: rgba(251, 191, 36, 0.3) !important;
+}
+
+html.dark .border-teal-200 {
+  border-color: rgba(45, 212, 191, 0.25) !important;
+}
+
+html.dark .border-violet-200 {
+  border-color: rgba(167, 139, 250, 0.25) !important;
+}
+
+html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(51, 65, 85, 0.6) !important;
+}
+
+/* Hover states in Dark Mode */
+html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-100:hover,
+html.dark .hover\:bg-slate-200:hover,
+html.dark .hover\:bg-slate-200\/70:hover,
+html.dark .hover\:bg-slate-200\/90:hover {
+  background-color: #273549 !important;
+}
+
+/* Form inputs & selects */
+html.dark input,
+html.dark textarea,
+html.dark select {
+  color: #f1f5f9;
+}
+
+html.dark select option {
+  background-color: #0f172a;
+  color: #f1f5f9;
+}

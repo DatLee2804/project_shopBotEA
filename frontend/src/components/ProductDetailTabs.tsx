@@ -299,9 +299,18 @@ export function ProductDetailTabs({
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  // Admin-published custom posts for Tab 4: What's new
+  const [whatsNewPosts, setWhatsNewPosts] = useState<GuidePostItem[]>([]);
+  const [newUpdateTitle, setNewUpdateTitle] = useState('');
+  const [newUpdateContent, setNewUpdateContent] = useState('');
+  const [newUpdateImages, setNewUpdateImages] = useState<Array<{ name: string; url: string }>>([]);
+  const [newUpdateFiles, setNewUpdateFiles] = useState<GuideAttachmentItem[]>([]);
+  const updateImageInputRef = useRef<HTMLInputElement | null>(null);
+  const updateFileInputRef = useRef<HTMLInputElement | null>(null);
+
   const isAdmin = isAuthenticated && user?.role === 'ADMIN';
 
-  // Load persisted custom guides & reviews from localStorage per product
+  // Load persisted custom guides, reviews & what's new updates from localStorage per product
   useEffect(() => {
     if (typeof window === 'undefined' || !slug) return;
     try {
@@ -320,6 +329,13 @@ export function ProductDetailTabs({
         const savedReviews = JSON.parse(savedReviewsRaw) as RichReviewItem[];
         if (Array.isArray(savedReviews) && savedReviews.length > 0) {
           setReviewsList([...savedReviews, ...initialReviews]);
+        }
+      }
+      const savedWhatsNewRaw = localStorage.getItem(`shopbotaz_whatsnew_${slug}`);
+      if (savedWhatsNewRaw) {
+        const savedUpdates = JSON.parse(savedWhatsNewRaw) as GuidePostItem[];
+        if (Array.isArray(savedUpdates) && savedUpdates.length > 0) {
+          setWhatsNewPosts(savedUpdates);
         }
       }
     } catch {
@@ -564,6 +580,112 @@ export function ProductDetailTabs({
     onToast({ type: 'success', message: 'Đã xóa bài hướng dẫn!' });
   };
 
+  const handleUpdateImageFilesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    files.forEach((file) => {
+      if (!file.type.startsWith('image/')) {
+        onToast({ type: 'error', message: `Tệp ${file.name} không phải là hình ảnh hợp lệ.` });
+        return;
+      }
+      if (file.size > 4 * 1024 * 1024) {
+        onToast({ type: 'error', message: `Ảnh ${file.name} vượt quá 4MB, vui lòng chọn ảnh nhẹ hơn.` });
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          setNewUpdateImages((prev) => [...prev, { name: file.name, url: reader.result as string }]);
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+
+    if (updateImageInputRef.current) updateImageInputRef.current.value = '';
+  };
+
+  const handleUpdateAttachmentFilesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    files.forEach((file) => {
+      if (file.size > 5 * 1024 * 1024) {
+        onToast({ type: 'error', message: `File ${file.name} vượt quá 5MB.` });
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          setNewUpdateFiles((prev) => [
+            ...prev,
+            {
+              name: file.name,
+              size: formatFileSize(file.size),
+              dataUrl: reader.result as string,
+              mimeType: file.type,
+            },
+          ]);
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+
+    if (updateFileInputRef.current) updateFileInputRef.current.value = '';
+  };
+
+  const handleAddWhatsNew = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isAdmin) {
+      onToast({ type: 'error', message: "Chỉ Quản trị viên (Admin) mới có quyền đăng bài What's new!" });
+      return;
+    }
+    if (!newUpdateTitle.trim()) {
+      onToast({ type: 'error', message: 'Vui lòng nhập tiêu đề bản cập nhật!' });
+      return;
+    }
+    if (!newUpdateContent.trim()) {
+      onToast({ type: 'error', message: 'Vui lòng nhập nội dung cập nhật!' });
+      return;
+    }
+
+    const item: GuidePostItem = {
+      id: 'whatsnew-custom-' + Date.now(),
+      number: whatsNewPosts.length + 1,
+      author: user?.fullName || 'ShopBotAZ Official Admin',
+      isDeveloper: true,
+      isCustom: true,
+      date: formatDate(new Date().toISOString()),
+      title: newUpdateTitle.trim(),
+      content: newUpdateContent.trim(),
+      images: newUpdateImages.length > 0 ? newUpdateImages : undefined,
+      attachments: newUpdateFiles.length > 0 ? newUpdateFiles : undefined,
+    };
+
+    const updated = [item, ...whatsNewPosts];
+    setWhatsNewPosts(updated);
+    try {
+      localStorage.setItem(`shopbotaz_whatsnew_${slug}`, JSON.stringify(updated));
+    } catch {}
+
+    setNewUpdateTitle('');
+    setNewUpdateContent('');
+    setNewUpdateImages([]);
+    setNewUpdateFiles([]);
+    onToast({ type: 'success', message: "Đã đăng bản cập nhật mới lên mục What's new!" });
+  };
+
+  const handleDeleteWhatsNew = (updateId: string) => {
+    if (!isAdmin) return;
+    if (!window.confirm('Xóa bài cập nhật này?')) return;
+    const updated = whatsNewPosts.filter((u) => u.id !== updateId);
+    setWhatsNewPosts(updated);
+    try {
+      localStorage.setItem(`shopbotaz_whatsnew_${slug}`, JSON.stringify(updated));
+    } catch {}
+    onToast({ type: 'success', message: 'Đã xóa bài cập nhật!' });
+  };
+
   const relatedBots = fallbackBots.filter((b) => b.slug !== slug).slice(0, 3);
   const relatedIndicators = fallbackIndicators.filter((i) => i.slug !== slug).slice(0, 3);
   const relatedSignals = fallbackSignals.filter((s) => s.slug !== slug).slice(0, 3);
@@ -572,7 +694,7 @@ export function ProductDetailTabs({
     { key: 'OVERVIEW', label: 'Overview' },
     { key: 'REVIEWS', label: 'Reviews', count: reviewsList.length },
     { key: 'GUIDES', label: 'Hướng dẫn', count: guidesList.length },
-    { key: 'WHATS_NEW', label: "What's new" },
+    { key: 'WHATS_NEW', label: "What's new", count: changelogItems.length + whatsNewPosts.length },
   ];
 
   const accentBorder = isSignal
@@ -660,7 +782,7 @@ export function ProductDetailTabs({
 
               <span className="inline-flex items-center gap-1 font-semibold text-slate-700">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                OceanEA Official Team
+                ShopBotAZ Official Team
               </span>
 
               <span>
@@ -1543,14 +1665,102 @@ export function ProductDetailTabs({
         )}
 
         {/* ----------------------------------------------------------------- */}
-        {/* TAB 4: WHAT'S NEW (MQL5 Image 7 style Changelog)                  */}
+        {/* TAB 4: WHAT'S NEW (CHANGELOG + ADMIN-ONLY POSTING WITH IMG/FILES) */}
         {/* ----------------------------------------------------------------- */}
         {activeTab === 'WHATS_NEW' && (
           <div className="space-y-7">
+            {/* Custom Admin-Published What's New Posts (Newest First) */}
+            {whatsNewPosts.map((post, pIdx) => (
+              <div
+                key={post.id}
+                className={`${pIdx !== 0 ? 'pt-6 border-t border-slate-100' : ''} space-y-3`}
+              >
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center flex-wrap gap-2.5">
+                    <h3
+                      className={`text-base font-black ${
+                        isIndicator ? 'text-indigo-700' : 'text-emerald-700'
+                      }`}
+                    >
+                      {post.title}
+                    </h3>
+                    <span className="text-xs font-mono text-slate-400">{post.date}</span>
+                    {pIdx === 0 && (
+                      <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        Bản mới nhất
+                      </span>
+                    )}
+                    <span className="text-[10px] font-bold bg-ocean-50 text-ocean-700 border border-ocean-200 px-2 py-0.5 rounded-full">
+                      Admin / Official
+                    </span>
+                  </div>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteWhatsNew(post.id)}
+                      title="Xóa bài cập nhật"
+                      className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                <p className="text-xs sm:text-sm text-slate-700 whitespace-pre-line leading-relaxed">
+                  {post.content}
+                </p>
+
+                {post.images && post.images.length > 0 && (
+                  <div className="pt-1 grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-2xl">
+                    {post.images.map((img, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() =>
+                          setPreviewImageModal({
+                            title: `${post.title} — ${img.name}`,
+                            url: img.url,
+                          })
+                        }
+                        className="block rounded-xl overflow-hidden border border-slate-200 hover:border-ocean-400 transition-all text-left bg-slate-50"
+                      >
+                        <img src={img.url} alt={img.name} className="w-full h-48 object-cover" />
+                        <p className="px-2.5 py-1.5 text-[11px] text-slate-500 truncate">{img.name}</p>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {post.attachments && post.attachments.length > 0 && (
+                  <div className="pt-1 space-y-1.5">
+                    <p className="text-[11px] font-bold text-slate-500 uppercase">
+                      Files đính kèm ({post.attachments.length}):
+                    </p>
+                    <div className="flex flex-col sm:flex-row flex-wrap gap-2">
+                      {post.attachments.map((att, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => handleDownloadAttachment(att)}
+                          className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 hover:bg-ocean-50 border border-slate-200 hover:border-ocean-300 text-xs font-semibold text-ocean-700 transition-all"
+                        >
+                          <FileCode className="w-4 h-4 text-ocean-600 flex-shrink-0" />
+                          <span className="underline">{att.name}</span>
+                          <span className="text-[10px] text-slate-400 font-mono">{att.size}</span>
+                          <Download className="w-3.5 h-3.5 text-slate-400" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
+
+            {/* Default Version Changelog History */}
             {changelogItems.map((log, idx) => (
               <div
                 key={log.version}
-                className={`${idx !== 0 ? 'pt-6 border-t border-slate-100' : ''} space-y-3`}
+                className={`${idx !== 0 || whatsNewPosts.length > 0 ? 'pt-6 border-t border-slate-100' : ''} space-y-3`}
               >
                 <div className="flex items-baseline gap-3">
                   <h3
@@ -1561,7 +1771,7 @@ export function ProductDetailTabs({
                     Version {log.version}
                   </h3>
                   <span className="text-xs font-mono text-slate-400">{log.date}</span>
-                  {idx === 0 && (
+                  {idx === 0 && whatsNewPosts.length === 0 && (
                     <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                       Bản mới nhất
                     </span>
@@ -1590,6 +1800,161 @@ export function ProductDetailTabs({
                 )}
               </div>
             ))}
+
+            {/* Admin-Only What's New Composer (Identical to Guides) */}
+            <div className="pt-5 border-t border-slate-200">
+              {isAdmin ? (
+                <form
+                  onSubmit={handleAddWhatsNew}
+                  className="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-emerald-200/80 space-y-4"
+                >
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div className="flex items-center gap-2">
+                      <ShieldCheck className="w-4 h-4 text-amber-600" />
+                      <span className="text-xs font-black text-slate-800 uppercase tracking-wider">
+                        Đăng bản cập nhật What&apos;s new mới (Chỉ dành cho Admin)
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full">
+                      Quyền Quản trị viên
+                    </span>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+                      Tiêu đề / Phiên bản cập nhật <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={newUpdateTitle}
+                      onChange={(e) => setNewUpdateTitle(e.target.value)}
+                      placeholder="VD: Version 3.0 — Nâng cấp bộ lọc tin tức AI & tối ưu Drawdown..."
+                      className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-ocean-600"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+                      Nội dung cập nhật <span className="text-rose-500">*</span>
+                    </label>
+                    <textarea
+                      rows={4}
+                      required
+                      value={newUpdateContent}
+                      onChange={(e) => setNewUpdateContent(e.target.value)}
+                      placeholder="Mô tả các tính năng mới, bản vá lỗi, thay đổi tham số Inputs..."
+                      className="w-full p-3.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-ocean-600"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <input
+                      ref={updateImageInputRef}
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      onChange={handleUpdateImageFilesChange}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => updateImageInputRef.current?.click()}
+                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-ocean-50 border border-slate-200 hover:border-ocean-300 text-xs font-bold text-slate-700 hover:text-ocean-700 transition-colors"
+                    >
+                      <ImageIcon className="w-4 h-4 text-ocean-600" />
+                      Đính kèm ảnh minh họa
+                    </button>
+
+                    <input
+                      ref={updateFileInputRef}
+                      type="file"
+                      multiple
+                      onChange={handleUpdateAttachmentFilesChange}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => updateFileInputRef.current?.click()}
+                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-xs font-bold text-slate-700 hover:text-indigo-700 transition-colors"
+                    >
+                      <Paperclip className="w-4 h-4 text-indigo-600" />
+                      Đính kèm file (.ex4, .ex5, .set, .zip...)
+                    </button>
+                  </div>
+
+                  {newUpdateImages.length > 0 && (
+                    <div className="space-y-1.5">
+                      <p className="text-[11px] font-bold text-slate-500 uppercase">
+                        Ảnh sẽ đăng ({newUpdateImages.length}):
+                      </p>
+                      <div className="flex flex-wrap gap-2.5">
+                        {newUpdateImages.map((img, idx) => (
+                          <div
+                            key={idx}
+                            className="relative w-24 h-20 rounded-xl overflow-hidden border border-slate-200 bg-white"
+                          >
+                            <img src={img.url} alt={img.name} className="w-full h-full object-cover" />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setNewUpdateImages((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                              className="absolute top-1 right-1 w-5 h-5 rounded-full bg-slate-900/80 text-white flex items-center justify-center hover:bg-rose-600"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {newUpdateFiles.length > 0 && (
+                    <div className="space-y-1.5">
+                      <p className="text-[11px] font-bold text-slate-500 uppercase">
+                        Tệp đính kèm ({newUpdateFiles.length}):
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {newUpdateFiles.map((file, idx) => (
+                          <div
+                            key={idx}
+                            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700"
+                          >
+                            <Upload className="w-3.5 h-3.5 text-indigo-600" />
+                            <span className="max-w-[180px] truncate">{file.name}</span>
+                            <span className="text-[10px] text-slate-400 font-mono">{file.size}</span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setNewUpdateFiles((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                              className="text-slate-400 hover:text-rose-600"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="pt-1">
+                    <Button type="submit" variant="primary" size="sm">
+                      <Send className="w-3.5 h-3.5" />
+                      Đăng bản cập nhật
+                    </Button>
+                  </div>
+                </form>
+              ) : (
+                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-2.5 text-xs text-slate-500">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                  <span>
+                    Mục <strong>What&apos;s new</strong> chỉ dành cho Quản trị viên ShopBotAZ đăng tải lịch sử cập nhật phiên bản, ảnh minh họa và file phát hành mới.
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>
