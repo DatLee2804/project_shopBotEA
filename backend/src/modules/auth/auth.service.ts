@@ -48,6 +48,7 @@ export class AuthService {
           id: user.id,
           email: user.email,
           fullName: user.fullName,
+          phone: dto.phone || null,
           role: user.role,
         },
         ...tokens,

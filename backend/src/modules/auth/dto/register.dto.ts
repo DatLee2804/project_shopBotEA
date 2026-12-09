@@ -1,10 +1,10 @@
-import { IsEmail, IsNotEmpty, IsString, MinLength, Matches } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { IsEmail, IsNotEmpty, IsOptional, IsString, MinLength, Matches } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class RegisterDto {
   @ApiProperty({
     description: 'Địa chỉ email đăng ký mới',
-    example: 'newtrader@oceanea.com',
+    example: 'newtrader@shopbotaz.com',
   })
   @IsEmail()
   email: string;
@@ -28,4 +28,12 @@ export class RegisterDto {
   @IsString()
   @IsNotEmpty()
   fullName: string;
+
+  @ApiPropertyOptional({
+    description: 'Số điện thoại quốc tế kèm mã quốc gia',
+    example: '+84 912345678',
+  })
+  @IsOptional()
+  @IsString()
+  phone?: string;
 }

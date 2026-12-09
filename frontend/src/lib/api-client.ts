@@ -120,7 +120,7 @@ apiClient.interceptors.response.use(
 );
 
 export const authApi = {
-  register: (body: { email: string; password: string; fullName: string; role?: string }) =>
+  register: (body: { email: string; password: string; fullName: string; phone?: string }) =>
     apiClient.post<ApiResponse<{ user: User; accessToken: string; refreshToken: string }>>('/auth/register', body),
 
   login: (body: { email: string; password: string }) =>

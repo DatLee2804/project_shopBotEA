@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { Bot, Indicator, Signal, ProductType, Review } from '@/types';
 import { Badge } from '@/components/ui/Badge';
@@ -28,7 +28,6 @@ import {
   FileCode,
   Download,
   CornerDownRight,
-  MessageSquare,
   Send,
   Sparkles,
   ExternalLink,
@@ -38,9 +37,15 @@ import {
   Radio,
   Users,
   Server,
+  BookOpen,
+  Paperclip,
+  Upload,
+  X,
+  Lock,
+  Trash2,
 } from 'lucide-react';
 
-export type DetailTabKey = 'OVERVIEW' | 'REVIEWS' | 'COMMENTS' | 'WHATS_NEW';
+export type DetailTabKey = 'OVERVIEW' | 'REVIEWS' | 'GUIDES' | 'WHATS_NEW';
 
 interface ProductDetailTabsProps {
   productType: ProductType;
@@ -62,16 +67,32 @@ interface RichReviewItem {
   };
 }
 
-interface CommentPostItem {
+interface GuideAttachmentItem {
+  name: string;
+  size: string;
+  presetContent?: string;
+  dataUrl?: string;
+  mimeType?: string;
+}
+
+interface GuidePostItem {
   id: string;
   number: number;
   author: string;
   isDeveloper?: boolean;
+  isCustom?: boolean;
   date: string;
-  title?: string;
+  title: string;
   content: string;
-  attachments?: Array<{ name: string; size: string; presetContent: string }>;
+  attachments?: GuideAttachmentItem[];
+  images?: Array<{ name: string; url: string }>;
   chartPreviewUrl?: string;
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 interface ChangelogItem {
@@ -173,7 +194,7 @@ export function ProductDetailTabs({
       comment: r.comment,
       developerReply: {
         date: formatDate(updatedAt),
-        content: `Cảm ơn bạn đã tin tưởng sử dụng ${title}! Đội ngũ kỹ thuật OceanEA luôn theo dõi sát sao hiệu suất thực tế và cập nhật bộ tham số tối ưu miễn phí cho khách hàng.`,
+        content: `Cảm ơn bạn đã tin tưởng sử dụng ${title}! Đội ngũ kỹ thuật ShopBotAZ luôn theo dõi sát sao hiệu suất thực tế và cập nhật bộ tham số tối ưu miễn phí cho khách hàng.`,
       },
     })),
     {
@@ -187,7 +208,7 @@ export function ProductDetailTabs({
       developerReply: {
         date: '10/11/2026',
         content:
-          'Cảm ơn phản hồi tuyệt vời của anh Quân! Anh nhớ tải thêm bộ file cấu hình Low-Risk ở mục Comments bên cạnh để tối ưu cho các ngày có tin CPI/FOMC nhé.',
+          'Cảm ơn phản hồi tuyệt vời của anh Quân! Anh nhớ tải thêm bộ file cấu hình Low-Risk ở mục Hướng dẫn bên cạnh để tối ưu cho các ngày có tin CPI/FOMC nhé.',
       },
     },
     {
@@ -201,36 +222,37 @@ export function ProductDetailTabs({
       developerReply: {
         date: '04/11/2026',
         content:
-          'Chúc mừng anh vượt vòng quỹ thuận lợi! Nếu cần tinh chỉnh thông số cho tài khoản kích thước lớn hơn, anh cứ nhắn ở tab Comments để kỹ thuật hỗ trợ ngay ạ.',
+          'Chúc mừng anh vượt vòng quỹ thuận lợi! Nếu cần tài liệu tối ưu cho tài khoản kích thước lớn hơn, anh xem thêm ở tab Hướng dẫn hoặc liên hệ trực tiếp đội ngũ hỗ trợ nhé.',
       },
     },
   ];
 
   const [reviewsList, setReviewsList] = useState<RichReviewItem[]>(initialReviews);
   const [showReviewForm, setShowReviewForm] = useState(false);
+  const [showLoginPromptInReview, setShowLoginPromptInReview] = useState(false);
   const [newRating, setNewRating] = useState(5);
   const [newReviewText, setNewReviewText] = useState('');
 
-  // Initial MQL5-style Comments & .set Presets
-  const safePrefix = slug.split('-').slice(0, 2).join('_') || 'oceanea';
-  const initialComments: CommentPostItem[] = [
+  // Initial Official Guides & .set Presets (Admin-managed)
+  const safePrefix = slug.split('-').slice(0, 2).join('_') || 'shopbotaz';
+  const initialGuides: GuidePostItem[] = [
     {
-      id: 'cmt-1',
+      id: 'guide-1',
       number: 1,
-      author: 'OceanEA Official Team',
+      author: 'ShopBotAZ Official Team',
       isDeveloper: true,
       date: '15/09/2026 09:00',
       title: `HƯỚNG DẪN CÀI ĐẶT & KÍCH HOẠT BẢN QUYỀN ${title.toUpperCase()}`,
       content: isSignal
-        ? `1. Tải bộ EA Signal Copier của OceanEA và chép vào thư mục MQL4/Experts hoặc MQL5/Experts.\n2. Mở Tools -> Options -> Expert Advisors -> bật Algo Trading và thêm URL xác thực của OceanEA.\n3. Kéo Copier vào 1 biểu đồ bất kỳ, nhập mã SIG-XXXX-XXXX-XXXX vào ô SignalLicenseKey để tự động đồng bộ lệnh từ tài khoản Master (${signal?.brokerServer || 'Live Server'}).`
+        ? `1. Tải bộ EA Signal Copier của ShopBotAZ và chép vào thư mục MQL4/Experts hoặc MQL5/Experts.\n2. Mở Tools -> Options -> Expert Advisors -> bật Algo Trading và thêm URL xác thực của ShopBotAZ.\n3. Kéo Copier vào 1 biểu đồ bất kỳ, nhập mã SIG-XXXX-XXXX-XXXX vào ô SignalLicenseKey để tự động đồng bộ lệnh từ tài khoản Master (${signal?.brokerServer || 'Live Server'}).`
         : isIndicator
-          ? `1. Tải file thực thi và chép vào thư mục MQL4/Indicators hoặc MQL5/Indicators.\n2. Mở Tools -> Options -> Expert Advisors -> tích chọn "Allow WebRequest for listed URL" và thêm địa chỉ API xác thực của OceanEA.\n3. Kéo chỉ báo vào biểu đồ, nhập mã IND-XXXX-XXXX-XXXX vào ô LicenseKey.`
+          ? `1. Tải file thực thi và chép vào thư mục MQL4/Indicators hoặc MQL5/Indicators.\n2. Mở Tools -> Options -> Expert Advisors -> tích chọn "Allow WebRequest for listed URL" và thêm địa chỉ API xác thực của ShopBotAZ.\n3. Kéo chỉ báo vào biểu đồ, nhập mã IND-XXXX-XXXX-XXXX vào ô LicenseKey.`
           : `1. Tải file thực thi và chép vào thư mục MQL4/Experts hoặc MQL5/Experts.\n2. Mở Tools -> Options -> Expert Advisors -> bật Algo Trading và thêm URL xác thực License vào danh sách WebRequest.\n3. Khuyến nghị chạy trên VPS có độ trễ < 15ms tới máy chủ sàn ECN/Raw Spread.`,
     },
     {
-      id: 'cmt-2',
+      id: 'guide-2',
       number: 2,
-      author: 'OceanEA Official Team',
+      author: 'ShopBotAZ Official Team',
       isDeveloper: true,
       date: '22/10/2026 14:30',
       title: 'Bộ file cấu hình chuẩn (.set) tối ưu sẵn theo từng mức khẩu vị rủi ro',
@@ -240,55 +262,71 @@ export function ProductDetailTabs({
         {
           name: `${safePrefix}_conservative_lowrisk.set`,
           size: '2.2 KB',
-          presetContent: `; OceanEA Official Preset - Low Risk\nLicenseKey=YOUR_LICENSE_KEY\nRiskPercent=0.5\nMaxSpreadPips=2.0\nEnableNewsFilter=true\n`,
+          presetContent: `; ShopBotAZ Official Preset - Low Risk\nLicenseKey=YOUR_LICENSE_KEY\nRiskPercent=0.5\nMaxSpreadPips=2.0\nEnableNewsFilter=true\n`,
         },
         {
           name: `${safePrefix}_standard_recommended.set`,
           size: '2.4 KB',
-          presetContent: `; OceanEA Official Preset - Standard Recommended\nLicenseKey=YOUR_LICENSE_KEY\nRiskPercent=1.0\nMaxSpreadPips=2.5\nEnableNewsFilter=true\n`,
+          presetContent: `; ShopBotAZ Official Preset - Standard Recommended\nLicenseKey=YOUR_LICENSE_KEY\nRiskPercent=1.0\nMaxSpreadPips=2.5\nEnableNewsFilter=true\n`,
         },
         {
           name: `${safePrefix}_propfirm_ftmo_passer.set`,
           size: '2.6 KB',
-          presetContent: `; OceanEA Official Preset - PropFirm FTMO Mode\nLicenseKey=YOUR_LICENSE_KEY\nRiskPercent=0.35\nMaxDailyDrawdownPercent=2.0\nCloseBeforeWeekend=true\n`,
+          presetContent: `; ShopBotAZ Official Preset - PropFirm FTMO Mode\nLicenseKey=YOUR_LICENSE_KEY\nRiskPercent=0.35\nMaxDailyDrawdownPercent=2.0\nCloseBeforeWeekend=true\n`,
         },
       ],
     },
     {
-      id: 'cmt-3',
+      id: 'guide-3',
       number: 3,
-      author: 'OceanEA Official Team',
+      author: 'ShopBotAZ Official Team',
       isDeveloper: true,
       date: '05/11/2026 10:15',
-      title: 'Cập nhật báo cáo hiệu suất tuần đầu tháng 11/2026',
+      title: 'Hướng dẫn đọc biểu đồ & quản lý vốn khi vận hành thực chiến',
       content:
-        'Hệ thống vận hành ổn định qua bản tin Non-Farm vừa rồi với mức trượt giá thấp và tỷ lệ khớp lệnh đạt chuẩn trên tài khoản ECN.',
+        'Hệ thống vận hành ổn định qua các phiên giao dịch lớn khi tuân thủ mức Risk 0.5% - 1.0%/lệnh và bật bộ lọc tin tức tự động trên tài khoản ECN.',
       chartPreviewUrl:
         thumbnailUrl ||
         'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=900&q=80',
     },
-    {
-      id: 'cmt-4',
-      number: 4,
-      author: 'Trần Quốc Bảo',
-      isDeveloper: false,
-      date: '11/11/2026 16:42',
-      content:
-        'Cho mình hỏi nếu mình đổi VPS sang nhà cung cấp khác thì có tự gỡ số tài khoản MT5 cũ được không hay phải chờ Admin duyệt?',
-    },
-    {
-      id: 'cmt-5',
-      number: 5,
-      author: 'OceanEA Official Team',
-      isDeveloper: true,
-      date: '11/11/2026 16:55',
-      content:
-        'Chào bạn Bảo! Nếu vẫn giữ nguyên số tài khoản MT4/MT5 thì bạn chuyển sang bao nhiêu VPS mới cũng chạy được ngay mà không cần reset. Trường hợp đổi sang số tài khoản MT khác, bạn vào mục "License của tôi" bấm nút Reset Account là hệ thống mở khóa tức thì nhé!',
-    },
   ];
 
-  const [commentsList, setCommentsList] = useState<CommentPostItem[]>(initialComments);
-  const [newCommentText, setNewCommentText] = useState('');
+  const [guidesList, setGuidesList] = useState<GuidePostItem[]>(initialGuides);
+  const [newGuideTitle, setNewGuideTitle] = useState('');
+  const [newGuideContent, setNewGuideContent] = useState('');
+  const [newGuideImages, setNewGuideImages] = useState<Array<{ name: string; url: string }>>([]);
+  const [newGuideFiles, setNewGuideFiles] = useState<GuideAttachmentItem[]>([]);
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const isAdmin = isAuthenticated && user?.role === 'ADMIN';
+
+  // Load persisted custom guides & reviews from localStorage per product
+  useEffect(() => {
+    if (typeof window === 'undefined' || !slug) return;
+    try {
+      const savedGuidesRaw = localStorage.getItem(`shopbotaz_guides_${slug}`);
+      if (savedGuidesRaw) {
+        const savedGuides = JSON.parse(savedGuidesRaw) as GuidePostItem[];
+        if (Array.isArray(savedGuides) && savedGuides.length > 0) {
+          setGuidesList([
+            ...initialGuides,
+            ...savedGuides.map((g, idx) => ({ ...g, number: initialGuides.length + idx + 1 })),
+          ]);
+        }
+      }
+      const savedReviewsRaw = localStorage.getItem(`shopbotaz_reviews_${slug}`);
+      if (savedReviewsRaw) {
+        const savedReviews = JSON.parse(savedReviewsRaw) as RichReviewItem[];
+        if (Array.isArray(savedReviews) && savedReviews.length > 0) {
+          setReviewsList([...savedReviews, ...initialReviews]);
+        }
+      }
+    } catch {
+      // Ignore storage parse error
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slug]);
 
   // Changelog items for Tab 4: What's new (MQL5 style)
   const changelogItems: ChangelogItem[] = [
@@ -365,8 +403,19 @@ export function ProductDetailTabs({
     reviewSort === 'highest' ? b.rating - a.rating : 0,
   );
 
-  const handleDownloadPreset = (file: { name: string; presetContent: string }) => {
-    const blob = new Blob([file.presetContent], { type: 'text/plain;charset=utf-8' });
+  const handleDownloadAttachment = (file: GuideAttachmentItem) => {
+    if (file.dataUrl) {
+      const a = document.createElement('a');
+      a.href = file.dataUrl;
+      a.download = file.name;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      onToast({ type: 'success', message: `Đã tải xuống tệp ${file.name}` });
+      return;
+    }
+
+    const blob = new Blob([file.presetContent || ''], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -378,37 +427,141 @@ export function ProductDetailTabs({
     onToast({ type: 'success', message: `Đã tải xuống file cấu hình ${file.name}` });
   };
 
+  const handleImageFilesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    files.forEach((file) => {
+      if (!file.type.startsWith('image/')) {
+        onToast({ type: 'error', message: `Tệp ${file.name} không phải là hình ảnh hợp lệ.` });
+        return;
+      }
+      if (file.size > 4 * 1024 * 1024) {
+        onToast({ type: 'error', message: `Ảnh ${file.name} vượt quá 4MB, vui lòng chọn ảnh nhẹ hơn.` });
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          setNewGuideImages((prev) => [...prev, { name: file.name, url: reader.result as string }]);
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+
+    if (imageInputRef.current) imageInputRef.current.value = '';
+  };
+
+  const handleAttachmentFilesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    files.forEach((file) => {
+      if (file.size > 5 * 1024 * 1024) {
+        onToast({ type: 'error', message: `File ${file.name} vượt quá 5MB.` });
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          setNewGuideFiles((prev) => [
+            ...prev,
+            {
+              name: file.name,
+              size: formatFileSize(file.size),
+              dataUrl: reader.result as string,
+              mimeType: file.type,
+            },
+          ]);
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
   const handleAddReview = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isAuthenticated) {
+      setShowLoginPromptInReview(true);
+      onToast({ type: 'error', message: 'Vui lòng đăng nhập tài khoản để gửi đánh giá!' });
+      return;
+    }
     if (!newReviewText.trim()) return;
     const item: RichReviewItem = {
       id: 'rev-' + Date.now(),
-      author: user?.fullName || 'Khách hàng OceanEA',
+      author: user?.fullName || 'Khách hàng ShopBotAZ',
       date: formatDate(new Date().toISOString()),
       rating: newRating,
       comment: newReviewText.trim(),
     };
-    setReviewsList([item, ...reviewsList]);
+    const updated = [item, ...reviewsList];
+    setReviewsList(updated);
+    try {
+      const customOnly = updated.filter((r) => r.id.startsWith('rev-') && !r.id.startsWith('rev-extra-'));
+      localStorage.setItem(`shopbotaz_reviews_${slug}`, JSON.stringify(customOnly));
+    } catch {}
     setNewReviewText('');
     setShowReviewForm(false);
     onToast({ type: 'success', message: 'Cảm ơn bạn đã gửi đánh giá sản phẩm!' });
   };
 
-  const handleAddComment = (e: React.FormEvent) => {
+  const handleAddGuide = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newCommentText.trim()) return;
-    const nextNum = commentsList.length + 1;
-    const item: CommentPostItem = {
-      id: 'cmt-' + Date.now(),
+    if (!isAdmin) {
+      onToast({ type: 'error', message: 'Chỉ Quản trị viên (Admin) mới có quyền đăng bài hướng dẫn!' });
+      return;
+    }
+    if (!newGuideTitle.trim()) {
+      onToast({ type: 'error', message: 'Vui lòng nhập tiêu đề bài hướng dẫn!' });
+      return;
+    }
+    if (!newGuideContent.trim()) {
+      onToast({ type: 'error', message: 'Vui lòng nhập nội dung bài hướng dẫn!' });
+      return;
+    }
+
+    const nextNum = guidesList.length + 1;
+    const item: GuidePostItem = {
+      id: 'guide-custom-' + Date.now(),
       number: nextNum,
-      author: user?.fullName || 'Khách hàng OceanEA',
-      isDeveloper: user?.role === 'ADMIN',
+      author: user?.fullName || 'ShopBotAZ Official Admin',
+      isDeveloper: true,
+      isCustom: true,
       date: formatDate(new Date().toISOString()),
-      content: newCommentText.trim(),
+      title: newGuideTitle.trim(),
+      content: newGuideContent.trim(),
+      images: newGuideImages.length > 0 ? newGuideImages : undefined,
+      attachments: newGuideFiles.length > 0 ? newGuideFiles : undefined,
     };
-    setCommentsList([...commentsList, item]);
-    setNewCommentText('');
-    onToast({ type: 'success', message: 'Đã đăng bình luận vào luồng thảo luận!' });
+
+    const updated = [...guidesList, item];
+    setGuidesList(updated);
+    try {
+      const customOnly = updated.filter((g) => g.isCustom);
+      localStorage.setItem(`shopbotaz_guides_${slug}`, JSON.stringify(customOnly));
+    } catch {}
+
+    setNewGuideTitle('');
+    setNewGuideContent('');
+    setNewGuideImages([]);
+    setNewGuideFiles([]);
+    onToast({ type: 'success', message: 'Đã đăng bài hướng dẫn mới thành công!' });
+  };
+
+  const handleDeleteGuide = (guideId: string) => {
+    if (!isAdmin) return;
+    if (!window.confirm('Xóa bài hướng dẫn này?')) return;
+    const updated = guidesList
+      .filter((g) => g.id !== guideId)
+      .map((g, idx) => ({ ...g, number: idx + 1 }));
+    setGuidesList(updated);
+    try {
+      const customOnly = updated.filter((g) => g.isCustom);
+      localStorage.setItem(`shopbotaz_guides_${slug}`, JSON.stringify(customOnly));
+    } catch {}
+    onToast({ type: 'success', message: 'Đã xóa bài hướng dẫn!' });
   };
 
   const relatedBots = fallbackBots.filter((b) => b.slug !== slug).slice(0, 3);
@@ -418,7 +571,7 @@ export function ProductDetailTabs({
   const tabs: Array<{ key: DetailTabKey; label: string; count?: number }> = [
     { key: 'OVERVIEW', label: 'Overview' },
     { key: 'REVIEWS', label: 'Reviews', count: reviewsList.length },
-    { key: 'COMMENTS', label: 'Comments', count: commentsList.length },
+    { key: 'GUIDES', label: 'Hướng dẫn', count: guidesList.length },
     { key: 'WHATS_NEW', label: "What's new" },
   ];
 
@@ -775,10 +928,10 @@ export function ProductDetailTabs({
                     <strong>File cấu hình mẫu (.set):</strong> Tải miễn phí tại tab{' '}
                     <button
                       type="button"
-                      onClick={() => setActiveTab('COMMENTS')}
+                      onClick={() => setActiveTab('GUIDES')}
                       className="font-bold underline text-ocean-700"
                     >
-                      Comments
+                      Hướng dẫn
                     </button>
                   </span>
                 </li>
@@ -902,7 +1055,7 @@ export function ProductDetailTabs({
             <div className="text-[11px] text-slate-400 italic pt-2 border-t border-slate-100 flex items-start gap-2">
               <Info className="w-4 h-4 text-slate-400 flex-shrink-0 mt-0.5" />
               <span>
-                Cảnh báo rủi ro: Giao dịch ngoại hối và vàng (XAUUSD) sử dụng đòn bẩy có mức độ rủi ro cao. Hiệu suất kiểm thử trong quá khứ không đảm bảo tuyệt đối lợi nhuận tương lai; vui lòng tuân thủ khuyến nghị quản lý vốn của OceanEA.
+                Cảnh báo rủi ro: Giao dịch ngoại hối và vàng (XAUUSD) sử dụng đòn bẩy có mức độ rủi ro cao. Hiệu suất kiểm thử trong quá khứ không đảm bảo tuyệt đối lợi nhuận tương lai; vui lòng tuân thủ khuyến nghị quản lý vốn của ShopBotAZ.
               </span>
             </div>
           </div>
@@ -935,9 +1088,15 @@ export function ProductDetailTabs({
                 size="sm"
                 onClick={() => {
                   if (!isAuthenticated) {
-                    window.location.href = '/login';
+                    setShowLoginPromptInReview(true);
+                    setShowReviewForm(false);
+                    onToast({
+                      type: 'error',
+                      message: 'Bạn cần đăng nhập tài khoản trước khi viết đánh giá!',
+                    });
                     return;
                   }
+                  setShowLoginPromptInReview(false);
                   setShowReviewForm(!showReviewForm);
                 }}
               >
@@ -946,8 +1105,45 @@ export function ProductDetailTabs({
               </Button>
             </div>
 
-            {/* Submit Review Form */}
-            {showReviewForm && (
+            {/* Login Required Notice when Guest clicks Write Review or views Review section */}
+            {!isAuthenticated && (
+              <div
+                className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all ${
+                  showLoginPromptInReview
+                    ? 'bg-amber-50 border-amber-300 shadow-sm'
+                    : 'bg-slate-50 border-slate-200'
+                }`}
+              >
+                <div className="flex items-start sm:items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center flex-shrink-0">
+                    <Lock className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <p className="text-xs sm:text-sm font-bold text-slate-900">
+                      Đăng nhập để gửi đánh giá &amp; bình luận sản phẩm
+                    </p>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Để đảm bảo đánh giá minh bạch từ khách hàng thực, vui lòng đăng nhập tài khoản ShopBotAZ của bạn.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 flex-shrink-0">
+                  <Link href="/login">
+                    <Button variant="primary" size="sm">
+                      Đăng nhập ngay
+                    </Button>
+                  </Link>
+                  <Link href="/register">
+                    <Button variant="outline" size="sm">
+                      Đăng ký
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+            )}
+
+            {/* Submit Review Form (Only when Authenticated) */}
+            {isAuthenticated && showReviewForm && (
               <form
                 onSubmit={handleAddReview}
                 className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3"
@@ -1027,7 +1223,7 @@ export function ProductDetailTabs({
                         <CornerDownRight className="w-3.5 h-3.5 text-ocean-600" />
                         <span className="text-slate-500">Phản hồi từ nhà phát triển</span>
                         <span className="font-bold text-ocean-800 inline-flex items-center gap-1">
-                          OceanEA Official Team
+                          ShopBotAZ Official Team
                           <ShieldCheck className="w-3.5 h-3.5 text-ocean-600" />
                         </span>
                         <span className="text-[11px] text-slate-400">{rev.developerReply.date}</span>
@@ -1044,68 +1240,119 @@ export function ProductDetailTabs({
         )}
 
         {/* ----------------------------------------------------------------- */}
-        {/* TAB 3: COMMENTS (MQL5 Image 6 style: #1, #2, .set files, composer) */}
+        {/* TAB 3: HƯỚNG DẪN (ADMIN-ONLY POSTING WITH TITLE, IMAGES & FILES)  */}
         {/* ----------------------------------------------------------------- */}
-        {activeTab === 'COMMENTS' && (
+        {activeTab === 'GUIDES' && (
           <div className="space-y-6">
-            {/* Top Thread Bar */}
+            {/* Top Guide Header Bar */}
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 text-xs">
-              <div className="flex items-center gap-1.5">
-                <span className="px-2.5 py-1 rounded bg-ocean-600 text-white font-bold">1</span>
-                <span className="text-slate-400 pl-2">
-                  Hiển thị {commentsList.length} thảo luận kỹ thuật & file Preset cấu hình
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-ocean-600 text-white font-bold">
+                  <BookOpen className="w-3.5 h-3.5" />
+                  {guidesList.length} bài hướng dẫn
+                </span>
+                <span className="text-slate-500">
+                  Tài liệu cài đặt, ảnh minh họa &amp; file Preset cấu hình chuẩn
                 </span>
               </div>
               <span className="text-[11px] text-slate-400 italic">
-                Hỗ trợ kỹ thuật trực tiếp & chia sẻ file .set từ OceanEA
+                Biên soạn chính thức bởi Quản trị viên ShopBotAZ
               </span>
             </div>
 
-            {/* Thread Posts */}
+            {/* Guide Posts List */}
             <div className="divide-y divide-slate-100">
-              {commentsList.map((post) => (
+              {guidesList.map((post) => (
                 <div key={post.id} className="py-5 first:pt-1 flex items-start gap-3.5">
-                  <div
-                    className={`w-9 h-9 rounded-xl font-black text-xs flex items-center justify-center flex-shrink-0 ${
-                      post.isDeveloper
-                        ? 'bg-gradient-to-br from-ocean-600 to-ocean-900 text-white shadow-sm'
-                        : 'bg-slate-100 text-slate-700'
-                    }`}
-                  >
-                    {post.isDeveloper ? 'EA' : post.author[0]?.toUpperCase()}
+                  <div className="w-9 h-9 rounded-xl font-black text-xs flex items-center justify-center flex-shrink-0 bg-gradient-to-br from-ocean-600 to-ocean-900 text-white shadow-sm">
+                    AZ
                   </div>
 
-                  <div className="flex-1 min-w-0 space-y-2">
+                  <div className="flex-1 min-w-0 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={`text-xs font-extrabold ${
-                            post.isDeveloper ? 'text-ocean-800' : 'text-slate-900'
-                          }`}
-                        >
+                        <span className="text-xs font-extrabold text-ocean-800">
                           {post.author}
                         </span>
-                        {post.isDeveloper && (
-                          <span className="text-[10px] font-bold bg-ocean-50 text-ocean-700 border border-ocean-200 px-2 py-0.5 rounded-full">
-                            Author / Official
-                          </span>
-                        )}
+                        <span className="text-[10px] font-bold bg-ocean-50 text-ocean-700 border border-ocean-200 px-2 py-0.5 rounded-full">
+                          Admin / Official
+                        </span>
                         <span className="text-[11px] text-slate-400">{post.date}</span>
                       </div>
-                      <span className="text-xs font-mono font-bold text-slate-400">
-                        #{post.number}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-mono font-bold text-slate-400">
+                          #{post.number}
+                        </span>
+                        {isAdmin && post.isCustom && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteGuide(post.id)}
+                            title="Xóa bài hướng dẫn"
+                            className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
 
-                    {post.title && (
-                      <h4 className="text-xs sm:text-sm font-black text-slate-900">{post.title}</h4>
-                    )}
+                    <h4 className="text-sm sm:text-base font-black text-slate-900">{post.title}</h4>
 
                     <p className="text-xs sm:text-sm text-slate-700 whitespace-pre-line leading-relaxed">
                       {post.content}
                     </p>
 
-                    {/* Downloadable .set Preset Attachments (MQL5 Image 6 style) */}
+                    {/* Attached Images Gallery */}
+                    {post.images && post.images.length > 0 && (
+                      <div className="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-2xl">
+                        {post.images.map((img, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() =>
+                              setPreviewImageModal({
+                                title: `${post.title} — ${img.name}`,
+                                url: img.url,
+                              })
+                            }
+                            className="block rounded-xl overflow-hidden border border-slate-200 hover:border-ocean-400 transition-all text-left bg-slate-50"
+                          >
+                            <img
+                              src={img.url}
+                              alt={img.name}
+                              className="w-full h-48 object-cover"
+                            />
+                            <p className="px-2.5 py-1.5 text-[11px] text-slate-500 truncate">
+                              {img.name}
+                            </p>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Legacy Single Chart Preview */}
+                    {post.chartPreviewUrl && (
+                      <div className="pt-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPreviewImageModal({
+                              title: post.title || 'Hình ảnh hướng dẫn',
+                              url: post.chartPreviewUrl!,
+                            })
+                          }
+                          className="block max-w-md rounded-xl overflow-hidden border border-slate-200 hover:border-ocean-400 transition-all"
+                        >
+                          <img
+                            src={post.chartPreviewUrl}
+                            alt={post.title}
+                            className="w-full h-48 object-cover"
+                          />
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Downloadable File Attachments (.set, .pdf, .zip, .ex4/.ex5, etc.) */}
                     {post.attachments && post.attachments.length > 0 && (
                       <div className="pt-2 space-y-1.5">
                         <p className="text-[11px] font-bold text-slate-500 uppercase">
@@ -1116,37 +1363,16 @@ export function ProductDetailTabs({
                             <button
                               key={idx}
                               type="button"
-                              onClick={() => handleDownloadPreset(att)}
+                              onClick={() => handleDownloadAttachment(att)}
                               className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 hover:bg-ocean-50 border border-slate-200 hover:border-ocean-300 text-xs font-semibold text-ocean-700 transition-all"
                             >
                               <FileCode className="w-4 h-4 text-ocean-600 flex-shrink-0" />
                               <span className="underline">{att.name}</span>
                               <span className="text-[10px] text-slate-400 font-mono">{att.size}</span>
+                              <Download className="w-3.5 h-3.5 text-slate-400" />
                             </button>
                           ))}
                         </div>
-                      </div>
-                    )}
-
-                    {/* Optional Weekly Chart Preview */}
-                    {post.chartPreviewUrl && (
-                      <div className="pt-2">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setPreviewImageModal({
-                              title: post.title || 'Báo cáo hiệu suất tuần',
-                              url: post.chartPreviewUrl!,
-                            })
-                          }
-                          className="block max-w-md rounded-xl overflow-hidden border border-slate-200 hover:border-ocean-400 transition-all"
-                        >
-                          <img
-                            src={post.chartPreviewUrl}
-                            alt="Performance report"
-                            className="w-full h-48 object-cover"
-                          />
-                        </button>
                       </div>
                     )}
                   </div>
@@ -1154,37 +1380,162 @@ export function ProductDetailTabs({
               ))}
             </div>
 
-            {/* Comment Composer */}
-            <div className="pt-4 border-t border-slate-200">
-              {isAuthenticated ? (
-                <form onSubmit={handleAddComment} className="space-y-3">
-                  <label className="block text-xs font-bold text-slate-700 uppercase">
-                    Gửi câu hỏi kỹ thuật hoặc bình luận mới
-                  </label>
-                  <textarea
-                    rows={3}
-                    required
-                    value={newCommentText}
-                    onChange={(e) => setNewCommentText(e.target.value)}
-                    placeholder="Nhập câu hỏi về cách cài đặt VPS, thông số .set hoặc góp ý..."
-                    className="w-full p-3 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-ocean-600"
-                  />
-                  <Button type="submit" variant="primary" size="sm">
-                    <Send className="w-3.5 h-3.5" />
-                    Đăng bình luận
-                  </Button>
+            {/* Admin-Only Guide Composer */}
+            <div className="pt-5 border-t border-slate-200">
+              {isAdmin ? (
+                <form
+                  onSubmit={handleAddGuide}
+                  className="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-ocean-200/80 space-y-4"
+                >
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div className="flex items-center gap-2">
+                      <ShieldCheck className="w-4 h-4 text-amber-600" />
+                      <span className="text-xs font-black text-slate-800 uppercase tracking-wider">
+                        Đăng bài hướng dẫn mới (Chỉ dành cho Admin)
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full">
+                      Quyền Quản trị viên
+                    </span>
+                  </div>
+
+                  {/* Required Guide Title */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+                      Tiêu đề bài hướng dẫn <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={newGuideTitle}
+                      onChange={(e) => setNewGuideTitle(e.target.value)}
+                      placeholder="VD: Hướng dẫn cài đặt file .set Low-Risk trên VPS Exness..."
+                      className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-ocean-600"
+                    />
+                  </div>
+
+                  {/* Guide Content */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+                      Nội dung hướng dẫn <span className="text-rose-500">*</span>
+                    </label>
+                    <textarea
+                      rows={4}
+                      required
+                      value={newGuideContent}
+                      onChange={(e) => setNewGuideContent(e.target.value)}
+                      placeholder="Nhập chi tiết từng bước cài đặt, lưu ý khung giờ giao dịch, thông số khuyên dùng..."
+                      className="w-full p-3.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-ocean-600"
+                    />
+                  </div>
+
+                  {/* Image & File Upload Controls */}
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <input
+                      ref={imageInputRef}
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      onChange={handleImageFilesChange}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => imageInputRef.current?.click()}
+                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-ocean-50 border border-slate-200 hover:border-ocean-300 text-xs font-bold text-slate-700 hover:text-ocean-700 transition-colors"
+                    >
+                      <ImageIcon className="w-4 h-4 text-ocean-600" />
+                      Đính kèm ảnh minh họa
+                    </button>
+
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      multiple
+                      onChange={handleAttachmentFilesChange}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-xs font-bold text-slate-700 hover:text-indigo-700 transition-colors"
+                    >
+                      <Paperclip className="w-4 h-4 text-indigo-600" />
+                      Đính kèm file (.set, .pdf, .zip...)
+                    </button>
+                  </div>
+
+                  {/* Preview Selected Images */}
+                  {newGuideImages.length > 0 && (
+                    <div className="space-y-1.5">
+                      <p className="text-[11px] font-bold text-slate-500 uppercase">
+                        Ảnh sẽ đăng ({newGuideImages.length}):
+                      </p>
+                      <div className="flex flex-wrap gap-2.5">
+                        {newGuideImages.map((img, idx) => (
+                          <div
+                            key={idx}
+                            className="relative w-24 h-20 rounded-xl overflow-hidden border border-slate-200 bg-white group"
+                          >
+                            <img src={img.url} alt={img.name} className="w-full h-full object-cover" />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setNewGuideImages((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                              className="absolute top-1 right-1 w-5 h-5 rounded-full bg-slate-900/80 text-white flex items-center justify-center hover:bg-rose-600"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Preview Selected Files */}
+                  {newGuideFiles.length > 0 && (
+                    <div className="space-y-1.5">
+                      <p className="text-[11px] font-bold text-slate-500 uppercase">
+                        Tệp đính kèm ({newGuideFiles.length}):
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {newGuideFiles.map((file, idx) => (
+                          <div
+                            key={idx}
+                            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700"
+                          >
+                            <Upload className="w-3.5 h-3.5 text-indigo-600" />
+                            <span className="max-w-[180px] truncate">{file.name}</span>
+                            <span className="text-[10px] text-slate-400 font-mono">{file.size}</span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setNewGuideFiles((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                              className="text-slate-400 hover:text-rose-600"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="pt-1">
+                    <Button type="submit" variant="primary" size="sm">
+                      <Send className="w-3.5 h-3.5" />
+                      Đăng bài hướng dẫn
+                    </Button>
+                  </div>
                 </form>
               ) : (
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between flex-wrap gap-3 text-xs text-slate-600">
-                  <span className="flex items-center gap-2">
-                    <MessageSquare className="w-4 h-4 text-slate-400" />
-                    Vui lòng đăng nhập tài khoản để đặt câu hỏi kỹ thuật hoặc bình luận.
+                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-2.5 text-xs text-slate-500">
+                  <ShieldCheck className="w-4 h-4 text-ocean-600 flex-shrink-0" />
+                  <span>
+                    Mục <strong>Hướng dẫn</strong> chỉ dành cho Quản trị viên ShopBotAZ đăng tải tài liệu chính thức, hình ảnh minh họa và file cấu hình (.set).
                   </span>
-                  <Link href="/login">
-                    <Button variant="outline" size="sm">
-                      Đăng nhập ngay
-                    </Button>
-                  </Link>
                 </div>
               )}
             </div>
