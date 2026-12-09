@@ -37,7 +37,7 @@ export function IndicatorCard({ indicator }: IndicatorCardProps) {
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center text-indigo-300/60">
             <Activity className="w-12 h-12 stroke-[1.5]" />
-            <span className="text-xs font-semibold text-indigo-200 mt-1">ShopBotAZ Indicator</span>
+            <span className="text-xs font-semibold text-indigo-200 mt-1">AllBotHub Indicator</span>
           </div>
         )}
 

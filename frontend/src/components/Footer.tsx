@@ -18,7 +18,7 @@ export function Footer() {
                 <Compass className="w-5 h-5 text-sky-200" />
               </div>
               <span className="font-extrabold text-xl tracking-tight text-white">
-                ShopBot<span className="text-ocean-300">AZ</span>
+                AllBot<span className="text-ocean-300">Hub</span>
               </span>
             </div>
             <p className="text-sm text-slate-400 max-w-sm mb-4 leading-relaxed">

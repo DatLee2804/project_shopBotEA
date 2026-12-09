@@ -46,7 +46,7 @@ export function SignalCard({ signal }: SignalCardProps) {
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center text-emerald-300/60">
             <Radio className="w-12 h-12 stroke-[1.5]" />
-            <span className="text-xs font-semibold text-emerald-200 mt-1">ShopBotAZ Live Signal</span>
+            <span className="text-xs font-semibold text-emerald-200 mt-1">AllBotHub Live Signal</span>
           </div>
         )}
 

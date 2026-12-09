@@ -134,7 +134,7 @@ export function HomeClient({
 
               <p className="text-sm sm:text-lg text-slate-600 leading-relaxed max-w-2xl">
                 {t.home.heroDescBefore}{' '}
-                <strong className="text-slate-900">ShopBotAZ</strong> {t.home.heroDescAfter}
+                <strong className="text-slate-900">AllBotHub</strong> {t.home.heroDescAfter}
               </p>
             </div>
 

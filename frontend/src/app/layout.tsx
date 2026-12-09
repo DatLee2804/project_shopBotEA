@@ -5,9 +5,9 @@ import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 
 export const metadata: Metadata = {
-  title: 'ShopBotAZ - Hệ thống Bot EA, Indicator & Signal MT4/MT5 Chuẩn Quỹ',
+  title: 'AllBotHub - Hệ thống Bot EA, Indicator & Signal MT4/MT5 Chuẩn Quỹ',
   description:
-    'ShopBotAZ cung cấp giải pháp giao dịch tự động toàn diện từ A-Z: Bot EA, Indicator Non-Repaint và Signal Copy Trade trên MetaTrader 4 & MetaTrader 5.',
+    'AllBotHub cung cấp giải pháp giao dịch tự động toàn diện từ A-Z: Bot EA, Indicator Non-Repaint và Signal Copy Trade trên MetaTrader 4 & MetaTrader 5.',
 };
 
 export default function RootLayout({

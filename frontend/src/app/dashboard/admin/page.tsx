@@ -550,7 +550,7 @@ export default function AdminDashboardPage() {
                 <div className="min-w-0">
                   <p className="text-sm font-black truncate">{adminFullName}</p>
                   <p className="text-[11px] text-sky-200 truncate">
-                    {user?.email || 'admin@shopbotaz.com'}
+                    {user?.email || 'admin@allbothub.com'}
                   </p>
                   <span className="inline-block mt-1 text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500/25 text-amber-200 border border-amber-400/30">
                     Admin Console

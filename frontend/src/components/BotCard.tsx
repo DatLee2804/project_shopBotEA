@@ -27,7 +27,7 @@ export function BotCard({ bot }: BotCardProps) {
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center text-ocean-600/40">
             <TrendingUp className="w-12 h-12 stroke-[1.5]" />
-            <span className="text-xs font-semibold text-slate-400 mt-1">ShopBotAZ Bot</span>
+            <span className="text-xs font-semibold text-slate-400 mt-1">AllBotHub Bot</span>
           </div>
         )}
 

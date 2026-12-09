@@ -27,6 +27,8 @@ async function bootstrapServer() {
 
   const allowedOrigins = [
     process.env.FRONTEND_URL,
+    'https://allbothub.com',
+    'https://www.allbothub.com',
     'https://frontend-shopbotea.vercel.app',
     'http://localhost:3000',
     'http://localhost:4000',

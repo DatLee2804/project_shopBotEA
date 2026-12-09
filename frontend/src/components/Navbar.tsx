@@ -86,7 +86,7 @@ export function Navbar() {
           </div>
           <div className="flex flex-col">
             <span className="font-extrabold text-lg sm:text-xl tracking-tight text-ocean-900 leading-tight">
-              ShopBot<span className="text-ocean-600">AZ</span>
+              AllBot<span className="text-ocean-600">Hub</span>
             </span>
             <span className="text-[9px] sm:text-[10px] text-slate-500 font-semibold uppercase tracking-wider -mt-0.5">
               Official Store

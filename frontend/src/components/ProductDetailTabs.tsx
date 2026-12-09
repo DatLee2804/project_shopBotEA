@@ -196,7 +196,7 @@ export function ProductDetailTabs({
       comment: r.comment,
       developerReply: {
         date: formatDate(updatedAt),
-        content: `Cảm ơn bạn đã tin tưởng sử dụng ${title}! Đội ngũ kỹ thuật ShopBotAZ luôn theo dõi sát sao hiệu suất thực tế và cập nhật bộ tham số tối ưu miễn phí cho khách hàng.`,
+        content: `Cảm ơn bạn đã tin tưởng sử dụng ${title}! Đội ngũ kỹ thuật AllBotHub luôn theo dõi sát sao hiệu suất thực tế và cập nhật bộ tham số tối ưu miễn phí cho khách hàng.`,
       },
     })),
     {
@@ -241,20 +241,20 @@ export function ProductDetailTabs({
     {
       id: 'guide-1',
       number: 1,
-      author: 'ShopBotAZ Official Team',
+      author: 'AllBotHub Official Team',
       isDeveloper: true,
       date: '15/09/2026 09:00',
       title: `HƯỚNG DẪN CÀI ĐẶT & KÍCH HOẠT BẢN QUYỀN ${title.toUpperCase()}`,
       content: isSignal
-        ? `1. Tải bộ EA Signal Copier của ShopBotAZ và chép vào thư mục MQL4/Experts hoặc MQL5/Experts.\n2. Mở Tools -> Options -> Expert Advisors -> bật Algo Trading và thêm URL xác thực của ShopBotAZ.\n3. Kéo Copier vào 1 biểu đồ bất kỳ, nhập mã SIG-XXXX-XXXX-XXXX vào ô SignalLicenseKey để tự động đồng bộ lệnh từ tài khoản Master (${signal?.brokerServer || 'Live Server'}).`
+        ? `1. Tải bộ EA Signal Copier của AllBotHub và chép vào thư mục MQL4/Experts hoặc MQL5/Experts.\n2. Mở Tools -> Options -> Expert Advisors -> bật Algo Trading và thêm URL xác thực của AllBotHub.\n3. Kéo Copier vào 1 biểu đồ bất kỳ, nhập mã SIG-XXXX-XXXX-XXXX vào ô SignalLicenseKey để tự động đồng bộ lệnh từ tài khoản Master (${signal?.brokerServer || 'Live Server'}).`
         : isIndicator
-          ? `1. Tải file thực thi và chép vào thư mục MQL4/Indicators hoặc MQL5/Indicators.\n2. Mở Tools -> Options -> Expert Advisors -> tích chọn "Allow WebRequest for listed URL" và thêm địa chỉ API xác thực của ShopBotAZ.\n3. Kéo chỉ báo vào biểu đồ, nhập mã IND-XXXX-XXXX-XXXX vào ô LicenseKey.`
+          ? `1. Tải file thực thi và chép vào thư mục MQL4/Indicators hoặc MQL5/Indicators.\n2. Mở Tools -> Options -> Expert Advisors -> tích chọn "Allow WebRequest for listed URL" và thêm địa chỉ API xác thực của AllBotHub.\n3. Kéo chỉ báo vào biểu đồ, nhập mã IND-XXXX-XXXX-XXXX vào ô LicenseKey.`
           : `1. Tải file thực thi và chép vào thư mục MQL4/Experts hoặc MQL5/Experts.\n2. Mở Tools -> Options -> Expert Advisors -> bật Algo Trading và thêm URL xác thực License vào danh sách WebRequest.\n3. Khuyến nghị chạy trên VPS có độ trễ < 15ms tới máy chủ sàn ECN/Raw Spread.`,
     },
     {
       id: 'guide-2',
       number: 2,
-      author: 'ShopBotAZ Official Team',
+      author: 'AllBotHub Official Team',
       isDeveloper: true,
       date: '22/10/2026 14:30',
       title: 'Bộ file cấu hình chuẩn (.set) tối ưu sẵn theo từng mức khẩu vị rủi ro',
@@ -264,24 +264,24 @@ export function ProductDetailTabs({
         {
           name: `${safePrefix}_conservative_lowrisk.set`,
           size: '2.2 KB',
-          presetContent: `; ShopBotAZ Official Preset - Low Risk\nLicenseKey=YOUR_LICENSE_KEY\nRiskPercent=0.5\nMaxSpreadPips=2.0\nEnableNewsFilter=true\n`,
+          presetContent: `; AllBotHub Official Preset - Low Risk\nLicenseKey=YOUR_LICENSE_KEY\nRiskPercent=0.5\nMaxSpreadPips=2.0\nEnableNewsFilter=true\n`,
         },
         {
           name: `${safePrefix}_standard_recommended.set`,
           size: '2.4 KB',
-          presetContent: `; ShopBotAZ Official Preset - Standard Recommended\nLicenseKey=YOUR_LICENSE_KEY\nRiskPercent=1.0\nMaxSpreadPips=2.5\nEnableNewsFilter=true\n`,
+          presetContent: `; AllBotHub Official Preset - Standard Recommended\nLicenseKey=YOUR_LICENSE_KEY\nRiskPercent=1.0\nMaxSpreadPips=2.5\nEnableNewsFilter=true\n`,
         },
         {
           name: `${safePrefix}_propfirm_ftmo_passer.set`,
           size: '2.6 KB',
-          presetContent: `; ShopBotAZ Official Preset - PropFirm FTMO Mode\nLicenseKey=YOUR_LICENSE_KEY\nRiskPercent=0.35\nMaxDailyDrawdownPercent=2.0\nCloseBeforeWeekend=true\n`,
+          presetContent: `; AllBotHub Official Preset - PropFirm FTMO Mode\nLicenseKey=YOUR_LICENSE_KEY\nRiskPercent=0.35\nMaxDailyDrawdownPercent=2.0\nCloseBeforeWeekend=true\n`,
         },
       ],
     },
     {
       id: 'guide-3',
       number: 3,
-      author: 'ShopBotAZ Official Team',
+      author: 'AllBotHub Official Team',
       isDeveloper: true,
       date: '05/11/2026 10:15',
       title: 'Hướng dẫn đọc biểu đồ & quản lý vốn khi vận hành thực chiến',
@@ -509,7 +509,7 @@ export function ProductDetailTabs({
     if (!newReviewText.trim()) return;
     const item: RichReviewItem = {
       id: 'rev-' + Date.now(),
-      author: user?.fullName || 'Khách hàng ShopBotAZ',
+      author: user?.fullName || 'Khách hàng AllBotHub',
       date: formatDate(new Date().toISOString()),
       rating: newRating,
       comment: newReviewText.trim(),
@@ -544,7 +544,7 @@ export function ProductDetailTabs({
     const item: GuidePostItem = {
       id: 'guide-custom-' + Date.now(),
       number: nextNum,
-      author: user?.fullName || 'ShopBotAZ Official Admin',
+      author: user?.fullName || 'AllBotHub Official Admin',
       isDeveloper: true,
       isCustom: true,
       date: formatDate(new Date().toISOString()),
@@ -654,7 +654,7 @@ export function ProductDetailTabs({
     const item: GuidePostItem = {
       id: 'whatsnew-custom-' + Date.now(),
       number: whatsNewPosts.length + 1,
-      author: user?.fullName || 'ShopBotAZ Official Admin',
+      author: user?.fullName || 'AllBotHub Official Admin',
       isDeveloper: true,
       isCustom: true,
       date: formatDate(new Date().toISOString()),
@@ -784,7 +784,7 @@ export function ProductDetailTabs({
 
               <span className="inline-flex items-center gap-1 font-semibold text-slate-700">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                ShopBotAZ Official Team
+                AllBotHub Official Team
               </span>
 
               <span>
@@ -1345,7 +1345,7 @@ export function ProductDetailTabs({
                         <CornerDownRight className="w-3.5 h-3.5 text-ocean-600" />
                         <span className="text-slate-500">Phản hồi từ nhà phát triển</span>
                         <span className="font-bold text-ocean-800 inline-flex items-center gap-1">
-                          ShopBotAZ Official Team
+                          AllBotHub Official Team
                           <ShieldCheck className="w-3.5 h-3.5 text-ocean-600" />
                         </span>
                         <span className="text-[11px] text-slate-400">{rev.developerReply.date}</span>
@@ -1383,7 +1383,7 @@ export function ProductDetailTabs({
               {guidesList.map((post) => (
                 <div key={post.id} className="py-5 first:pt-1 flex items-start gap-3.5">
                   <div className="w-9 h-9 rounded-xl font-black text-xs flex items-center justify-center flex-shrink-0 bg-gradient-to-br from-ocean-600 to-ocean-900 text-white shadow-sm">
-                    AZ
+                    AB
                   </div>
 
                   <div className="flex-1 min-w-0 space-y-2.5">

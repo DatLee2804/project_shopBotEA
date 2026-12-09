@@ -4,7 +4,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 export class RegisterDto {
   @ApiProperty({
     description: 'Địa chỉ email đăng ký mới',
-    example: 'newtrader@shopbotaz.com',
+    example: 'newtrader@allbothub.com',
   })
   @IsEmail()
   email: string;
