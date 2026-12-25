@@ -51,11 +51,14 @@ export class HttpExceptionFilter implements ExceptionFilter {
       errorName === 'PrismaClientInitializationError' ||
       rawMessage.includes("Can't reach database server")
     ) {
+      this.logger.error(`Database unavailable (${errorName}): ${rawMessage}`);
       return response.status(HttpStatus.SERVICE_UNAVAILABLE).json({
         success: false,
         errorCode: 'DB_OFFLINE',
         message:
-          'Chưa kết nối được PostgreSQL (localhost:5432). Vui lòng bật dịch vụ postgresql-x64-15 trong Windows Services!',
+          process.env.NODE_ENV === 'production'
+            ? 'Tạm thời không thể kết nối cơ sở dữ liệu. Vui lòng thử lại sau vài giây.'
+            : 'Chưa kết nối được PostgreSQL local. Vui lòng kiểm tra dịch vụ PostgreSQL đang chạy.',
       });
     }
 
