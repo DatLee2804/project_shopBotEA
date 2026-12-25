@@ -2,9 +2,10 @@ import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { CheckoutDto } from './dto/checkout.dto';
+import { ManualOrderDto } from './dto/manual-order.dto';
 import * as crypto from 'crypto';
 import { Decimal } from '@prisma/client/runtime/library';
-import { ProductType, OrderStatus } from '@prisma/client';
+import { LicensePlan, OrderStatus, ProductType } from '@prisma/client';
 
 @Injectable()
 export class OrdersService {
@@ -14,9 +15,21 @@ export class OrdersService {
   ) {}
 
   async checkout(dto: CheckoutDto, userId: string) {
+    const now = new Date();
     const isSignal =
       dto.productType === ProductType.SIGNAL ||
       Boolean(dto.signalId && !dto.botId && !dto.indicatorId);
+    const isIndicator =
+      !isSignal &&
+      (dto.productType === ProductType.INDICATOR ||
+        Boolean(dto.indicatorId && !dto.botId));
+
+    let productType: ProductType;
+    let productId: string;
+    let price: Decimal;
+    let plan: LicensePlan;
+    let durationMonths: number | null;
+    let txnPrefix: string;
 
     if (isSignal) {
       if (!dto.signalId) {
@@ -25,298 +38,391 @@ export class OrdersService {
           HttpStatus.BAD_REQUEST,
         );
       }
-
       const signal = await this.prisma.signal.findUnique({
         where: { id: dto.signalId },
       });
-
       if (!signal) {
         throw new HttpException(
           { errorCode: 'SIG_001', message: 'Không tìm thấy kênh Tín hiệu (Signal) yêu cầu' },
           HttpStatus.NOT_FOUND,
         );
       }
-
       if (signal.status !== 'APPROVED') {
         throw new HttpException(
           { errorCode: 'SIG_003', message: 'Kênh Signal chưa được công khai nên không thể giao dịch' },
           HttpStatus.FORBIDDEN,
         );
       }
-
-      const existingLicense = await this.prisma.license.findFirst({
-        where: {
-          userId,
-          signalId: dto.signalId,
-          isActive: true,
-        },
-      });
-
-      if (existingLicense) {
-        throw new HttpException(
-          { errorCode: 'ORD_001', message: 'Bạn đã đăng ký bản quyền kênh Signal này rồi' },
-          HttpStatus.BAD_REQUEST,
-        );
-      }
-
-      const isFree = Number(signal.price) === 0;
-      const result = await this.prisma.$transaction(async (tx) => {
-        const order = await tx.order.create({
-          data: {
-            userId,
-            productType: ProductType.SIGNAL,
-            signalId: signal.id,
-            amount: signal.price,
-            paymentMethod: isFree ? dto.paymentMethod || 'FREE' : dto.paymentMethod,
-            status: 'COMPLETED',
-            transactionId: `TXN-SIG-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-          },
-        });
-
-        if (!isFree) {
-          await tx.user.update({
-            where: { id: signal.sellerId },
-            data: {
-              balance: { increment: new Decimal(Number(order.amount).toFixed(2)) },
-            },
-          });
-        }
-
-        const licenseKey = this.generateLicenseKey(ProductType.SIGNAL);
-        const license = await tx.license.create({
-          data: {
-            licenseKey,
-            userId,
-            productType: ProductType.SIGNAL,
-            signalId: signal.id,
-            isActive: true,
-          },
-        });
-
-        return { order, license };
-      });
-
-      return { success: true, data: result };
-    }
-
-    const isIndicator = dto.productType === ProductType.INDICATOR || Boolean(dto.indicatorId && !dto.botId);
-
-    if (isIndicator) {
+      productType = ProductType.SIGNAL;
+      productId = signal.id;
+      price = signal.price;
+      plan = LicensePlan.MONTHLY_1;
+      durationMonths = 1;
+      txnPrefix = 'TXN-SIG';
+    } else if (isIndicator) {
       if (!dto.indicatorId) {
         throw new HttpException(
           { errorCode: 'IND_001', message: 'Thiếu mã sản phẩm Indicator cần mua' },
           HttpStatus.BAD_REQUEST,
         );
       }
-
       const indicator = await this.prisma.indicator.findUnique({
         where: { id: dto.indicatorId },
       });
-
       if (!indicator) {
         throw new HttpException(
           { errorCode: 'IND_001', message: 'Không tìm thấy Indicator yêu cầu' },
           HttpStatus.NOT_FOUND,
         );
       }
-
       if (indicator.status !== 'APPROVED') {
         throw new HttpException(
           { errorCode: 'IND_003', message: 'Indicator chưa được công khai nên không thể giao dịch' },
           HttpStatus.FORBIDDEN,
         );
       }
-
-      const existingLicense = await this.prisma.license.findFirst({
-        where: {
-          userId,
-          indicatorId: dto.indicatorId,
-          isActive: true,
-        },
-      });
-
-      if (existingLicense) {
+      productType = ProductType.INDICATOR;
+      productId = indicator.id;
+      price = indicator.price;
+      plan = LicensePlan.LIFETIME;
+      durationMonths = null;
+      txnPrefix = 'TXN-IND';
+    } else {
+      if (!dto.botId) {
         throw new HttpException(
-          { errorCode: 'ORD_001', message: 'Bạn đã sở hữu bản quyền Indicator này rồi' },
+          { errorCode: 'BOT_001', message: 'Thiếu mã sản phẩm Bot EA cần mua' },
           HttpStatus.BAD_REQUEST,
         );
       }
-
-      const isFree = Number(indicator.price) === 0;
-      const result = await this.prisma.$transaction(async (tx) => {
-        const order = await tx.order.create({
-          data: {
-            userId,
-            productType: ProductType.INDICATOR,
-            indicatorId: indicator.id,
-            amount: indicator.price,
-            paymentMethod: isFree ? dto.paymentMethod || 'FREE' : dto.paymentMethod,
-            status: 'COMPLETED',
-            transactionId: `TXN-IND-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-          },
-        });
-
-        if (!isFree) {
-          await tx.user.update({
-            where: { id: indicator.sellerId },
-            data: {
-              balance: { increment: new Decimal(Number(order.amount).toFixed(2)) },
-            },
-          });
-        }
-
-        const licenseKey = this.generateLicenseKey(ProductType.INDICATOR);
-        const license = await tx.license.create({
-          data: {
-            licenseKey,
-            userId,
-            productType: ProductType.INDICATOR,
-            indicatorId: indicator.id,
-            isActive: true,
-          },
-        });
-
-        return { order, license };
+      const bot = await this.prisma.bot.findUnique({
+        where: { id: dto.botId },
       });
-
-      return { success: true, data: result };
+      if (!bot) {
+        throw new HttpException(
+          { errorCode: 'BOT_001', message: 'Không tìm thấy Bot EA yêu cầu' },
+          HttpStatus.NOT_FOUND,
+        );
+      }
+      if (bot.status !== 'APPROVED') {
+        throw new HttpException(
+          { errorCode: 'BOT_003', message: 'Bot chưa được Admin phê duyệt nên không thể giao dịch' },
+          HttpStatus.FORBIDDEN,
+        );
+      }
+      productType = ProductType.BOT_EA;
+      productId = bot.id;
+      price = bot.price;
+      plan = LicensePlan.LIFETIME;
+      durationMonths = null;
+      txnPrefix = 'TXN-EA';
     }
 
-    // Luồng thanh toán cho BOT EA
-    if (!dto.botId) {
+    const productWhere = this.buildProductFilter(productType, productId);
+
+    // Chỉ coi là đã sở hữu khi license đang active VÀ chưa hết hạn
+    const activeLicense = await this.prisma.license.findFirst({
+      where: {
+        userId,
+        isActive: true,
+        ...productWhere,
+        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+      },
+    });
+
+    if (activeLicense) {
       throw new HttpException(
-        { errorCode: 'BOT_001', message: 'Thiếu mã sản phẩm Bot EA cần mua' },
+        { errorCode: 'ORD_001', message: 'Bạn đang sở hữu bản quyền còn hiệu lực cho sản phẩm này' },
         HttpStatus.BAD_REQUEST,
       );
     }
 
-    const bot = await this.prisma.bot.findUnique({
-      where: { id: dto.botId },
+    const numericPrice = Number(price);
+
+    // Sản phẩm có phí: chỉ tạo đơn PENDING (hoặc trả lại đơn PENDING sẵn có), không cộng tiền, không cấp license
+    if (numericPrice > 0) {
+      const existingPending = await this.prisma.order.findFirst({
+        where: {
+          userId,
+          status: OrderStatus.PENDING,
+          productType,
+          ...productWhere,
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+
+      if (existingPending) {
+        return {
+          success: true,
+          data: { order: existingPending, license: null },
+        };
+      }
+
+      const order = await this.prisma.order.create({
+        data: {
+          userId,
+          productType,
+          ...productWhere,
+          amount: price,
+          plan,
+          durationMonths,
+          paymentMethod: dto.paymentMethod,
+          status: OrderStatus.PENDING,
+          transactionId: `${txnPrefix}-${Date.now()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`,
+        },
+      });
+
+      return {
+        success: true,
+        data: { order, license: null },
+      };
+    }
+
+    // Sản phẩm miễn phí (giá = 0): tạo đơn PENDING rồi hoàn tất và cấp license ngay trong luồng dùng chung
+    const freeOrder = await this.prisma.order.create({
+      data: {
+        userId,
+        productType,
+        ...productWhere,
+        amount: new Decimal(0),
+        plan,
+        durationMonths,
+        paymentMethod: dto.paymentMethod || 'FREE',
+        status: OrderStatus.PENDING,
+        transactionId: `${txnPrefix}-FREE-${Date.now()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`,
+      },
     });
 
-    if (!bot) {
+    const completed = await this.completeOrder(freeOrder.id);
+    return {
+      success: true,
+      data: { order: completed.order, license: completed.license },
+    };
+  }
+
+  async createManualOrder(dto: ManualOrderDto) {
+    const normalizedEmail = dto.email.trim();
+    const user = await this.prisma.user.findFirst({
+      where: {
+        email: { equals: normalizedEmail, mode: 'insensitive' },
+      },
+    });
+
+    if (!user) {
       throw new HttpException(
-        { errorCode: 'BOT_001', message: 'Không tìm thấy Bot EA yêu cầu' },
+        {
+          errorCode: 'ORD_005',
+          message:
+            'Khách hàng chưa có tài khoản với email này. Vui lòng yêu cầu khách đăng ký tài khoản trước.',
+        },
         HttpStatus.NOT_FOUND,
       );
     }
 
-    if (bot.status !== 'APPROVED') {
-      throw new HttpException(
-        { errorCode: 'BOT_003', message: 'Bot chưa được Admin phê duyệt nên không thể giao dịch' },
-        HttpStatus.FORBIDDEN,
-      );
+    if (dto.productType === ProductType.BOT_EA) {
+      const bot = await this.prisma.bot.findUnique({ where: { id: dto.productId } });
+      if (!bot) {
+        throw new HttpException(
+          { errorCode: 'BOT_001', message: 'Không tìm thấy Bot EA yêu cầu' },
+          HttpStatus.NOT_FOUND,
+        );
+      }
+    } else if (dto.productType === ProductType.INDICATOR) {
+      const indicator = await this.prisma.indicator.findUnique({ where: { id: dto.productId } });
+      if (!indicator) {
+        throw new HttpException(
+          { errorCode: 'IND_001', message: 'Không tìm thấy Indicator yêu cầu' },
+          HttpStatus.NOT_FOUND,
+        );
+      }
+    } else if (dto.productType === ProductType.SIGNAL) {
+      const signal = await this.prisma.signal.findUnique({ where: { id: dto.productId } });
+      if (!signal) {
+        throw new HttpException(
+          { errorCode: 'SIG_001', message: 'Không tìm thấy Signal yêu cầu' },
+          HttpStatus.NOT_FOUND,
+        );
+      }
     }
 
-    const existingLicense = await this.prisma.license.findFirst({
-      where: {
-        userId,
-        botId: dto.botId,
-        isActive: true,
+    const durationMonths = this.getPlanDurationMonths(dto.plan);
+    const productWhere = this.buildProductFilter(dto.productType, dto.productId);
+
+    const order = await this.prisma.order.create({
+      data: {
+        userId: user.id,
+        productType: dto.productType,
+        ...productWhere,
+        amount: new Decimal(Number(dto.amount).toFixed(2)),
+        plan: dto.plan,
+        durationMonths,
+        paymentMethod: dto.paymentMethod || 'MANUAL',
+        status: OrderStatus.PENDING,
+        transactionId: `MANUAL-${Date.now()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`,
+      },
+      include: {
+        user: { select: { id: true, fullName: true, email: true } },
+        bot: { select: { id: true, title: true, slug: true, platform: true } },
+        indicator: { select: { id: true, title: true, slug: true, platform: true } },
+        signal: { select: { id: true, title: true, slug: true, platform: true } },
       },
     });
 
-    if (existingLicense) {
-      throw new HttpException(
-        { errorCode: 'ORD_001', message: 'Bạn đã sở hữu bản quyền Bot này rồi' },
-        HttpStatus.BAD_REQUEST,
-      );
-    }
-
-    const isFree = Number(bot.price) === 0;
-    const result = await this.prisma.$transaction(async (tx) => {
-      const order = await tx.order.create({
-        data: {
-          userId,
-          productType: ProductType.BOT_EA,
-          botId: bot.id,
-          amount: bot.price,
-          paymentMethod: isFree ? dto.paymentMethod || 'FREE' : dto.paymentMethod,
-          status: 'COMPLETED',
-          transactionId: `TXN-EA-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-        },
-      });
-
-      if (!isFree) {
-        await tx.user.update({
-          where: { id: bot.sellerId },
-          data: {
-            balance: { increment: new Decimal(Number(order.amount).toFixed(2)) },
-          },
-        });
-      }
-
-      const licenseKey = this.generateLicenseKey(ProductType.BOT_EA);
-      const license = await tx.license.create({
-        data: {
-          licenseKey,
-          userId,
-          productType: ProductType.BOT_EA,
-          botId: bot.id,
-          isActive: true,
-        },
-      });
-
-      return { order, license };
-    });
-
-    return {
-      success: true,
-      data: result,
-    };
+    return { success: true, data: order };
   }
 
-  async handleWebhook(body: any) {
-    const { orderId, transactionId, status } = body;
-
-    if (status !== 'SUCCESS') {
-      await this.prisma.order.update({
-        where: { id: orderId },
-        data: { status: 'FAILED' },
-      });
-      return { success: true, data: { message: 'Giao dịch thanh toán thất bại hoặc bị hủy' } };
-    }
-
-    const result = await this.prisma.$transaction(async (tx) => {
-      const order = await tx.order.update({
-        where: { id: orderId },
-        data: {
-          status: 'COMPLETED',
-          transactionId,
+  /**
+   * Hàm dùng chung hoàn tất đơn hàng trong 1 transaction.
+   * Cập nhật có điều kiện PENDING -> COMPLETED nên nhiều request đồng thời vẫn chỉ cộng balance và cấp đúng 1 license.
+   */
+  async completeOrder(orderId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const transition = await tx.order.updateMany({
+        where: {
+          id: orderId,
+          status: OrderStatus.PENDING,
         },
-        include: { bot: true, indicator: true, signal: true },
+        data: {
+          status: OrderStatus.COMPLETED,
+        },
       });
 
-      const ownerId = order.bot?.sellerId || order.indicator?.sellerId || order.signal?.sellerId;
-      if (ownerId) {
+      if (transition.count === 0) {
+        const existing = await tx.order.findUnique({
+          where: { id: orderId },
+          include: { license: true },
+        });
+        if (!existing) {
+          throw new HttpException(
+            { errorCode: 'ORD_004', message: 'Không tìm thấy đơn hàng yêu cầu' },
+            HttpStatus.NOT_FOUND,
+          );
+        }
+        if (existing.status === OrderStatus.COMPLETED) {
+          return { order: existing, license: existing.license, alreadyCompleted: true };
+        }
+        throw new HttpException(
+          {
+            errorCode: 'ORD_006',
+            message: `Không thể hoàn tất đơn hàng đang ở trạng thái ${existing.status}`,
+          },
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+
+      const order = await tx.order.findUniqueOrThrow({
+        where: { id: orderId },
+        include: {
+          bot: true,
+          indicator: true,
+          signal: true,
+        },
+      });
+
+      const ownerId =
+        order.bot?.sellerId || order.indicator?.sellerId || order.signal?.sellerId;
+      const numericAmount = Number(order.amount);
+
+      if (ownerId && numericAmount > 0) {
         await tx.user.update({
           where: { id: ownerId },
           data: {
-            balance: { increment: new Decimal(Number(order.amount).toFixed(2)) },
+            balance: { increment: new Decimal(numericAmount.toFixed(2)) },
           },
         });
       }
+
+      const expiresAt = this.calculateExpiresAt(
+        order.productType,
+        order.plan,
+        order.durationMonths,
+      );
 
       const licenseKey = this.generateLicenseKey(order.productType);
       const license = await tx.license.create({
         data: {
           licenseKey,
           userId: order.userId,
+          orderId: order.id,
           productType: order.productType,
           botId: order.botId,
           indicatorId: order.indicatorId,
           signalId: order.signalId,
           isActive: true,
+          expiresAt,
         },
       });
 
-      return { order, license };
+      return { order, license, alreadyCompleted: false };
     });
+  }
 
-    return {
-      success: true,
-      data: result,
-    };
+  /**
+   * Hoàn tiền đơn hàng trong 1 transaction (COMPLETED -> REFUNDED đúng 1 lần):
+   * khóa license của đơn đó và trừ lại balance của chủ sản phẩm.
+   */
+  async refundOrder(orderId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const transition = await tx.order.updateMany({
+        where: {
+          id: orderId,
+          status: OrderStatus.COMPLETED,
+        },
+        data: {
+          status: OrderStatus.REFUNDED,
+        },
+      });
+
+      if (transition.count === 0) {
+        const existing = await tx.order.findUnique({
+          where: { id: orderId },
+        });
+        if (!existing) {
+          throw new HttpException(
+            { errorCode: 'ORD_004', message: 'Không tìm thấy đơn hàng yêu cầu' },
+            HttpStatus.NOT_FOUND,
+          );
+        }
+        if (existing.status === OrderStatus.REFUNDED) {
+          return existing;
+        }
+        throw new HttpException(
+          {
+            errorCode: 'ORD_006',
+            message: 'Chỉ có thể hoàn tiền đơn hàng đã hoàn tất (COMPLETED)',
+          },
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+
+      const order = await tx.order.findUniqueOrThrow({
+        where: { id: orderId },
+        include: {
+          bot: true,
+          indicator: true,
+          signal: true,
+        },
+      });
+
+      await tx.license.updateMany({
+        where: { orderId: order.id },
+        data: { isActive: false },
+      });
+
+      const ownerId =
+        order.bot?.sellerId || order.indicator?.sellerId || order.signal?.sellerId;
+      const numericAmount = Number(order.amount);
+
+      if (ownerId && numericAmount > 0) {
+        await tx.user.update({
+          where: { id: ownerId },
+          data: {
+            balance: { decrement: new Decimal(numericAmount.toFixed(2)) },
+          },
+        });
+      }
+
+      return order;
+    });
   }
 
   async findAll() {
@@ -334,6 +440,9 @@ export class OrdersService {
         signal: {
           select: { id: true, title: true, slug: true, platform: true, category: true },
         },
+        license: {
+          select: { id: true, licenseKey: true, isActive: true, expiresAt: true },
+        },
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -342,6 +451,25 @@ export class OrdersService {
   }
 
   async updateStatus(orderId: string, status: OrderStatus) {
+    if (status === OrderStatus.COMPLETED) {
+      const result = await this.completeOrder(orderId);
+      return {
+        success: true,
+        data: {
+          ...result.order,
+          license: result.license,
+        },
+      };
+    }
+
+    if (status === OrderStatus.REFUNDED) {
+      const refunded = await this.refundOrder(orderId);
+      return {
+        success: true,
+        data: refunded,
+      };
+    }
+
     const order = await this.prisma.order.findUnique({ where: { id: orderId } });
     if (!order) {
       throw new HttpException(
@@ -407,6 +535,14 @@ export class OrdersService {
             category: true,
           },
         },
+        license: {
+          select: {
+            id: true,
+            licenseKey: true,
+            isActive: true,
+            expiresAt: true,
+          },
+        },
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -415,18 +551,31 @@ export class OrdersService {
   }
 
   async getDownloadUrl(productId: string, userId: string) {
-    // Kiểm tra quyền sở hữu trên cả Bot EA, Indicator và Signal
+    const now = new Date();
+
+    // Chỉ cho phép tải khi có license còn active VÀ chưa hết hạn
     const license = await this.prisma.license.findFirst({
       where: {
         userId,
         isActive: true,
-        OR: [{ botId: productId }, { indicatorId: productId }, { signalId: productId }],
+        AND: [
+          {
+            OR: [{ botId: productId }, { indicatorId: productId }, { signalId: productId }],
+          },
+          {
+            OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+          },
+        ],
       },
     });
 
     if (!license) {
       throw new HttpException(
-        { errorCode: 'ORD_002', message: 'Bạn chưa sở hữu bản quyền sản phẩm này nên không thể tải file gốc' },
+        {
+          errorCode: 'ORD_002',
+          message:
+            'Bạn chưa sở hữu bản quyền còn hiệu lực cho sản phẩm này nên không thể tải file gốc',
+        },
         HttpStatus.FORBIDDEN,
       );
     }
@@ -477,8 +626,56 @@ export class OrdersService {
     };
   }
 
+  private buildProductFilter(productType: ProductType, productId: string) {
+    if (productType === ProductType.SIGNAL) {
+      return { signalId: productId };
+    }
+    if (productType === ProductType.INDICATOR) {
+      return { indicatorId: productId };
+    }
+    return { botId: productId };
+  }
+
+  private getPlanDurationMonths(plan: LicensePlan): number | null {
+    switch (plan) {
+      case LicensePlan.MONTHLY_1:
+        return 1;
+      case LicensePlan.MONTHLY_3:
+        return 3;
+      case LicensePlan.YEARLY_1:
+        return 12;
+      case LicensePlan.LIFETIME:
+      default:
+        return null;
+    }
+  }
+
+  private calculateExpiresAt(
+    productType: ProductType,
+    plan: LicensePlan | null,
+    durationMonths: number | null,
+    from: Date = new Date(),
+  ): Date | null {
+    if (plan === LicensePlan.LIFETIME) {
+      return null;
+    }
+
+    const months =
+      durationMonths ??
+      (plan ? this.getPlanDurationMonths(plan) : null) ??
+      (productType === ProductType.SIGNAL ? 1 : null);
+
+    if (!months || months <= 0) {
+      return null;
+    }
+
+    const expiresAt = new Date(from.getTime());
+    expiresAt.setMonth(expiresAt.getMonth() + months);
+    return expiresAt;
+  }
+
   private generateLicenseKey(type: ProductType = ProductType.BOT_EA): string {
-    const segments = [];
+    const segments: string[] = [];
     for (let i = 0; i < 3; i++) {
       segments.push(crypto.randomBytes(2).toString('hex').toUpperCase());
     }

@@ -16,6 +16,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
+import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { Role } from '@prisma/client';
 
 @ApiTags('5. Licenses (CRUD & Xác thực License Key)')
@@ -40,10 +41,10 @@ export class LicensesController {
   }
 
   @Public()
+  @RateLimit('license_verify', 30, 60)
   @Post('verify')
   @ApiOperation({
     summary: 'Xác thực License Key từ MT4/MT5 WebRequest (Không cần JWT)',
-    description: 'Dùng để test trực tiếp mã `EA-DEMO-2026-8888` hoặc `IND-DEMO-2026-9999`.',
   })
   verify(@Body() dto: VerifyLicenseDto) {
     return this.licensesService.verify(dto);

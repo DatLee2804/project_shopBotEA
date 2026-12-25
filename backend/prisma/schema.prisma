@@ -73,6 +73,13 @@ enum OrderStatus {
   REFUNDED
 }
 
+enum LicensePlan {
+  MONTHLY_1
+  MONTHLY_3
+  YEARLY_1
+  LIFETIME
+}
+
 enum InquiryStatus {
   NEW
   CONTACTED
@@ -207,48 +214,56 @@ model Signal {
 }
 
 model Order {
-  id            String      @id @default(uuid())
-  userId        String
-  user          User        @relation(fields: [userId], references: [id])
+  id             String      @id @default(uuid())
+  userId         String
+  user           User        @relation(fields: [userId], references: [id])
 
-  productType   ProductType @default(BOT_EA)
-  botId         String?
-  bot           Bot?        @relation(fields: [botId], references: [id])
-  indicatorId   String?
-  indicator     Indicator?  @relation(fields: [indicatorId], references: [id])
-  signalId      String?
-  signal        Signal?     @relation(fields: [signalId], references: [id])
+  productType    ProductType @default(BOT_EA)
+  botId          String?
+  bot            Bot?        @relation(fields: [botId], references: [id])
+  indicatorId    String?
+  indicator      Indicator?  @relation(fields: [indicatorId], references: [id])
+  signalId       String?
+  signal         Signal?     @relation(fields: [signalId], references: [id])
 
-  amount        Decimal     @db.Decimal(10, 2)
-  status        OrderStatus @default(PENDING)
-  paymentMethod String
-  transactionId String?     @unique
-  createdAt     DateTime    @default(now())
+  plan           LicensePlan @default(LIFETIME)
+  durationMonths Int?
+  amount         Decimal     @db.Decimal(10, 2)
+  status         OrderStatus @default(PENDING)
+  paymentMethod  String
+  transactionId  String?     @unique
+  createdAt      DateTime    @default(now())
+
+  license        License?
 
   @@index([productType])
   @@index([userId])
 }
 
 model License {
-  id            String      @id @default(uuid())
-  licenseKey    String      @unique
-  userId        String
-  user          User        @relation(fields: [userId], references: [id])
+  id             String      @id @default(uuid())
+  licenseKey     String      @unique
+  userId         String
+  user           User        @relation(fields: [userId], references: [id])
 
-  productType   ProductType @default(BOT_EA)
-  botId         String?
-  bot           Bot?        @relation(fields: [botId], references: [id])
-  indicatorId   String?
-  indicator     Indicator?  @relation(fields: [indicatorId], references: [id])
-  signalId      String?
-  signal        Signal?     @relation(fields: [signalId], references: [id])
+  orderId        String?     @unique
+  order          Order?      @relation(fields: [orderId], references: [id])
 
-  mtAccountNo   String?
-  resetCount    Int         @default(0)
-  isActive      Boolean     @default(true)
-  expiresAt     DateTime?
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
+  productType    ProductType @default(BOT_EA)
+  botId          String?
+  bot            Bot?        @relation(fields: [botId], references: [id])
+  indicatorId    String?
+  indicator      Indicator?  @relation(fields: [indicatorId], references: [id])
+  signalId       String?
+  signal         Signal?     @relation(fields: [signalId], references: [id])
+
+  mtAccountNo    String?
+  resetCount     Int         @default(0)
+  lastResetMonth String?
+  isActive       Boolean     @default(true)
+  expiresAt      DateTime?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
 
   @@index([licenseKey])
   @@index([productType])
@@ -295,4 +310,14 @@ model ContactRequest {
 
   @@index([productType, status])
   @@index([createdAt])
+}
+
+/// Bảng giới hạn tần suất dùng chung trên PostgreSQL cho môi trường Serverless
+model RateLimitBucket {
+  key         String   @id
+  count       Int      @default(1)
+  windowStart DateTime @default(now())
+  expiresAt   DateTime
+
+  @@index([expiresAt])
 }

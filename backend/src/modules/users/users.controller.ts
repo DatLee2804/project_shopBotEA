@@ -44,12 +44,6 @@ export class UsersController {
     return this.usersService.updateProfile(user.id, dto);
   }
 
-  @Patch('upgrade-to-seller')
-  @ApiOperation({ summary: '[UPDATE] Nâng cấp vai trò tài khoản lên SELLER' })
-  upgradeToSeller(@CurrentUser() user: { id: string }) {
-    return this.usersService.upgradeToSeller(user.id);
-  }
-
   @UseGuards(RolesGuard)
   @Roles(Role.ADMIN)
   @Delete(':id')

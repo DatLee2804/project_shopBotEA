@@ -2,14 +2,12 @@ import {
   PrismaClient,
   Role,
   Platform,
-  ProductType,
   IndicatorCategory,
   SignalCategory,
   SignalRisk,
   BotStatus,
   IndicatorStatus,
   SignalStatus,
-  OrderStatus,
 } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 
@@ -24,10 +22,23 @@ if (typeof process.loadEnvFile === 'function') {
 const prisma = new PrismaClient();
 
 async function main() {
-  const hashedPassword = await bcrypt.hash('Password@123', 10);
-  const hashedSimpleAdminPass = await bcrypt.hash('123456', 10);
+  if (process.env.NODE_ENV === 'production') {
+    console.error('Refusing to run db:seed when NODE_ENV=production.');
+    process.exit(1);
+  }
 
-  // Clean existing seed data
+  const adminEmail = (process.env.SEED_ADMIN_EMAIL || '').trim().toLowerCase();
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD || '';
+  if (!adminEmail || !adminPassword) {
+    console.error(
+      'Missing SEED_ADMIN_EMAIL or SEED_ADMIN_PASSWORD environment variable. Aborting seed.',
+    );
+    process.exit(1);
+  }
+
+  const hashedAdminPassword = await bcrypt.hash(adminPassword, 10);
+
+  // Clean existing local dev data
   await prisma.review.deleteMany({});
   await prisma.license.deleteMany({});
   await prisma.order.deleteMany({});
@@ -36,46 +47,14 @@ async function main() {
   await prisma.bot.deleteMany({});
   await prisma.user.deleteMany({});
 
-  // 1. Tài khoản Admin chính thức: admin@oceanea.com / Password@123
+  // 1. Tài khoản Admin từ biến môi trường
   const admin = await prisma.user.create({
     data: {
-      email: 'admin@oceanea.com',
-      password: hashedPassword,
-      fullName: 'OceanEA Official Team',
+      email: adminEmail,
+      password: hashedAdminPassword,
+      fullName: 'AllBotHub Official Team',
       role: Role.ADMIN,
-      balance: 15840.0,
-    },
-  });
-
-  // 2. Tài khoản Admin test nhanh theo yêu cầu: admin / 123456 & amdin / 123456
-  await prisma.user.create({
-    data: {
-      email: 'admin',
-      password: hashedSimpleAdminPass,
-      fullName: 'OceanEA Admin',
-      role: Role.ADMIN,
-      balance: 18490.0,
-    },
-  });
-
-  await prisma.user.create({
-    data: {
-      email: 'amdin',
-      password: hashedSimpleAdminPass,
-      fullName: 'OceanEA Admin',
-      role: Role.ADMIN,
-      balance: 18490.0,
-    },
-  });
-
-  // 1 Buyer mẫu: trader@oceanea.com
-  const buyer = await prisma.user.create({
-    data: {
-      email: 'trader@oceanea.com',
-      password: hashedPassword,
-      fullName: 'John Trader',
-      role: Role.BUYER,
-      balance: 500.0,
+      balance: 0,
     },
   });
 
@@ -532,117 +511,11 @@ async function main() {
     },
   });
 
-  // =========================================================================
-  // PHẦN 3: ORDER & LICENSE MẪU CHO CẢ BOT EA, INDICATOR VÀ SIGNAL
-  // =========================================================================
-  await prisma.order.create({
-    data: {
-      userId: buyer.id,
-      productType: ProductType.BOT_EA,
-      botId: bot1.id,
-      amount: 149.0,
-      status: OrderStatus.COMPLETED,
-      paymentMethod: 'VIETQR',
-      transactionId: 'TXN-EA-DEMO-2026-001',
-    },
-  });
-
-  await prisma.license.create({
-    data: {
-      licenseKey: 'EA-DEMO-2026-8888',
-      userId: buyer.id,
-      productType: ProductType.BOT_EA,
-      botId: bot1.id,
-      mtAccountNo: '21008899',
-      resetCount: 0,
-      isActive: true,
-      expiresAt: null,
-    },
-  });
-
-  await prisma.order.create({
-    data: {
-      userId: buyer.id,
-      productType: ProductType.INDICATOR,
-      indicatorId: ind1.id,
-      amount: 79.0,
-      status: OrderStatus.COMPLETED,
-      paymentMethod: 'VIETQR',
-      transactionId: 'TXN-IND-DEMO-2026-002',
-    },
-  });
-
-  await prisma.license.create({
-    data: {
-      licenseKey: 'IND-DEMO-2026-9999',
-      userId: buyer.id,
-      productType: ProductType.INDICATOR,
-      indicatorId: ind1.id,
-      mtAccountNo: '21008899',
-      resetCount: 0,
-      isActive: true,
-      expiresAt: null,
-    },
-  });
-
-  await prisma.review.create({
-    data: {
-      userId: buyer.id,
-      productType: ProductType.BOT_EA,
-      botId: bot1.id,
-      rating: 5,
-      comment: 'Bot chạy rất mượt trên VPS XM, lợi nhuận tuần đầu đạt 4.2% đúng như kỳ vọng!',
-    },
-  });
-
-  await prisma.review.create({
-    data: {
-      userId: buyer.id,
-      productType: ProductType.INDICATOR,
-      indicatorId: ind1.id,
-      rating: 5,
-      comment: 'Chỉ báo SMC vẽ vùng Order Block & FVG cực chuẩn, không hề vẽ lại, báo Telegram siêu nhạy!',
-    },
-  });
-
-  await prisma.order.create({
-    data: {
-      userId: buyer.id,
-      productType: ProductType.SIGNAL,
-      signalId: sig1.id,
-      amount: 39.0,
-      status: OrderStatus.COMPLETED,
-      paymentMethod: 'VIETQR',
-      transactionId: 'TXN-SIG-DEMO-2026-003',
-    },
-  });
-
-  await prisma.license.create({
-    data: {
-      licenseKey: 'SIG-DEMO-2026-7777',
-      userId: buyer.id,
-      productType: ProductType.SIGNAL,
-      signalId: sig1.id,
-      mtAccountNo: '21008899',
-      resetCount: 0,
-      isActive: true,
-      expiresAt: new Date('2027-12-31T23:59:59Z'),
-    },
-  });
-
-  await prisma.review.create({
-    data: {
-      userId: buyer.id,
-      productType: ProductType.SIGNAL,
-      signalId: sig1.id,
-      rating: 5,
-      comment: 'Copy tín hiệu rất sát tài khoản gốc, lệnh khớp dưới 100ms, lợi nhuận tháng vừa rồi đạt +13.8%!',
-    },
-  });
-
-  console.log('OceanEA seed completed successfully!');
-  console.log('Seeded 6 Bot EAs (Bot), 6 Indicators (Indicator) & 6 Signals (Signal).');
-  console.log('Sample Keys: EA-DEMO-2026-8888 | IND-DEMO-2026-9999 | SIG-DEMO-2026-7777');
+  console.log('AllBotHub local seed completed successfully!');
+  console.log('Seeded 6 Bot EAs, 6 Indicators & 6 Signals.');
+  void bot1;
+  void ind1;
+  void sig1;
 }
 
 main()

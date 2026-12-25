@@ -15,6 +15,7 @@ import { UpdateInquiryStatusDto } from './dto/update-inquiry-status.dto';
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
+import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { Role } from '@prisma/client';
 
 @ApiTags('7. Inquiries (Form Liên hệ Thuê Bot / Indicator / Signal)')
@@ -23,6 +24,7 @@ export class InquiriesController {
   constructor(private readonly inquiriesService: InquiriesService) {}
 
   @Public()
+  @RateLimit('inquiries_create', 5, 60)
   @Post()
   @ApiOperation({
     summary: '[CREATE] Khách hàng gửi yêu cầu liên hệ thuê Bot EA / Indicator / Signal (Không cần đăng nhập)',

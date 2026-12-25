@@ -54,7 +54,7 @@ export class IndicatorsController {
 
   @ApiBearerAuth()
   @UseGuards(RolesGuard)
-  @Roles(Role.ADMIN, Role.SELLER)
+  @Roles(Role.ADMIN)
   @Post()
   @ApiOperation({ summary: '[CREATE] Tạo sản phẩm Indicator mới (Yêu cầu quyền ADMIN)' })
   create(
@@ -66,7 +66,7 @@ export class IndicatorsController {
 
   @ApiBearerAuth()
   @UseGuards(RolesGuard)
-  @Roles(Role.ADMIN, Role.SELLER)
+  @Roles(Role.ADMIN)
   @Patch(':id')
   @ApiOperation({ summary: '[UPDATE] Cập nhật thông tin Indicator theo ID (Yêu cầu quyền ADMIN)' })
   @ApiParam({ name: 'id', description: 'UUID của Indicator cần chỉnh sửa' })
@@ -92,7 +92,7 @@ export class IndicatorsController {
 
   @ApiBearerAuth()
   @UseGuards(RolesGuard)
-  @Roles(Role.ADMIN, Role.SELLER)
+  @Roles(Role.ADMIN)
   @Post(':id/upload')
   @ApiOperation({ summary: 'Kiểm tra quyền upload file .ex4/.ex5 cho Indicator' })
   upload(@Param('id') id: string) {

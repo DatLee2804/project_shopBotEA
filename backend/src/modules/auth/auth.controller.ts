@@ -6,6 +6,7 @@ import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { Public } from '../../common/decorators/public.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 
 @ApiTags('1. Auth (Xác thực & Lấy Token)')
 @Controller('auth')
@@ -13,17 +14,17 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Public()
+  @RateLimit('auth_login', 10, 60)
   @Post('login')
   @ApiOperation({
-    summary: 'Đăng nhập tài khoản (Lấy accessToken để bấm nút Authorize trên Swagger)',
-    description:
-      'Tài khoản Admin mẫu đã điền sẵn: `admin@oceanea.com` / `Password@123`. Bấm **Try it out** -> **Execute** -> copy `accessToken` dán vào nút **Authorize** góc phải trên.',
+    summary: 'Đăng nhập tài khoản để lấy accessToken và refreshToken',
   })
   login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
   }
 
   @Public()
+  @RateLimit('auth_register', 5, 60)
   @Post('register')
   @ApiOperation({ summary: '[CREATE] Đăng ký tài khoản Khách hàng mới' })
   register(@Body() dto: RegisterDto) {

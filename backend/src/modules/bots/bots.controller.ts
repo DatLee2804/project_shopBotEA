@@ -54,7 +54,7 @@ export class BotsController {
 
   @ApiBearerAuth()
   @UseGuards(RolesGuard)
-  @Roles(Role.ADMIN, Role.SELLER)
+  @Roles(Role.ADMIN)
   @Post()
   @ApiOperation({ summary: '[CREATE] Tạo sản phẩm Bot EA mới (Yêu cầu quyền ADMIN)' })
   create(
@@ -66,7 +66,7 @@ export class BotsController {
 
   @ApiBearerAuth()
   @UseGuards(RolesGuard)
-  @Roles(Role.ADMIN, Role.SELLER)
+  @Roles(Role.ADMIN)
   @Patch(':id')
   @ApiOperation({ summary: '[UPDATE] Cập nhật toàn bộ thông tin Bot EA theo ID (Yêu cầu quyền ADMIN)' })
   @ApiParam({ name: 'id', description: 'UUID của Bot EA cần chỉnh sửa' })
@@ -92,7 +92,7 @@ export class BotsController {
 
   @ApiBearerAuth()
   @UseGuards(RolesGuard)
-  @Roles(Role.ADMIN, Role.SELLER)
+  @Roles(Role.ADMIN)
   @Post(':id/upload')
   @ApiOperation({ summary: 'Kiểm tra quyền upload file thực thi .ex4/.ex5 cho Bot EA' })
   upload(

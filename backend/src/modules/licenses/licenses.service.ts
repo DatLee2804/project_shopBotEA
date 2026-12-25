@@ -116,7 +116,7 @@ export class LicensesService {
     return { success: true, data: licenses };
   }
 
-  async resetAccount(licenseId: string, userId: string) {
+  async resetAccount(licenseId: string, userId: string, now: Date = new Date()) {
     const license = await this.prisma.license.findUnique({
       where: { id: licenseId },
     });
@@ -135,16 +135,20 @@ export class LicensesService {
       );
     }
 
-    if (!license.isActive) {
+    if (!license.isActive || (license.expiresAt && license.expiresAt < now)) {
       throw new HttpException(
         { errorCode: 'LIC_003', message: 'License Key đã hết hạn sử dụng hoặc bị khóa bởi Admin' },
         HttpStatus.FORBIDDEN,
       );
     }
 
-    if (license.resetCount >= 2) {
+    const currentMonth = now.toISOString().slice(0, 7); // YYYY-MM (UTC)
+    const countThisMonth =
+      license.lastResetMonth === currentMonth ? license.resetCount : 0;
+
+    if (countThisMonth >= 2) {
       throw new HttpException(
-        { errorCode: 'LIC_004', message: 'Đã vượt quá số lần Reset tài khoản cho phép trong tháng' },
+        { errorCode: 'LIC_004', message: 'Đã vượt quá số lần Reset tài khoản cho phép trong tháng (tối đa 2 lần)' },
         HttpStatus.BAD_REQUEST,
       );
     }
@@ -153,7 +157,8 @@ export class LicensesService {
       where: { id: licenseId },
       data: {
         mtAccountNo: null,
-        resetCount: { increment: 1 },
+        resetCount: countThisMonth + 1,
+        lastResetMonth: currentMonth,
       },
     });
 
@@ -161,7 +166,26 @@ export class LicensesService {
   }
 
   async verify(dto: VerifyLicenseDto) {
-    const account = dto.accountNumber || dto.mtAccountNo;
+    const account = (dto.accountNumber || dto.mtAccountNo || '').trim();
+    if (!account) {
+      throw new HttpException(
+        { errorCode: 'LIC_005', message: 'Thiếu số tài khoản MT4/MT5 để xác thực license' },
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
+    const providedProducts = [dto.botId, dto.indicatorId, dto.signalId].filter(
+      (id) => typeof id === 'string' && id.trim().length > 0,
+    );
+    if (providedProducts.length !== 1) {
+      throw new HttpException(
+        {
+          errorCode: 'LIC_006',
+          message: 'Bắt buộc truyền đúng một mã sản phẩm (botId, indicatorId hoặc signalId)',
+        },
+        HttpStatus.BAD_REQUEST,
+      );
+    }
 
     const license = await this.prisma.license.findUnique({
       where: { licenseKey: dto.licenseKey },
@@ -232,23 +256,47 @@ export class LicensesService {
       );
     }
 
-    if (account) {
-      if (license.mtAccountNo && license.mtAccountNo !== account) {
-        throw new HttpException(
-          {
-            errorCode: 'LIC_002',
-            message: 'License Key đã bị khóa cứng cho một số tài khoản MT4/MT5 khác',
-          },
-          HttpStatus.FORBIDDEN,
-        );
-      }
+    let boundAccount = license.mtAccountNo;
 
-      if (!license.mtAccountNo) {
-        await this.prisma.license.update({
+    if (boundAccount && boundAccount !== account) {
+      throw new HttpException(
+        {
+          errorCode: 'LIC_002',
+          message: 'License Key đã bị khóa cứng cho một số tài khoản MT4/MT5 khác',
+        },
+        HttpStatus.FORBIDDEN,
+      );
+    }
+
+    if (!boundAccount) {
+      // Gắn tài khoản lần đầu bằng cập nhật có điều kiện khi mtAccountNo đang null
+      const bindResult = await this.prisma.license.updateMany({
+        where: {
+          id: license.id,
+          mtAccountNo: null,
+        },
+        data: {
+          mtAccountNo: account,
+        },
+      });
+
+      if (bindResult.count === 1) {
+        boundAccount = account;
+      } else {
+        const fresh = await this.prisma.license.findUnique({
           where: { id: license.id },
-          data: { mtAccountNo: account },
+          select: { mtAccountNo: true },
         });
-        license.mtAccountNo = account;
+        if (!fresh || fresh.mtAccountNo !== account) {
+          throw new HttpException(
+            {
+              errorCode: 'LIC_002',
+              message: 'License Key đã bị khóa cứng cho một số tài khoản MT4/MT5 khác',
+            },
+            HttpStatus.FORBIDDEN,
+          );
+        }
+        boundAccount = fresh.mtAccountNo;
       }
     }
 
@@ -261,7 +309,8 @@ export class LicensesService {
         bot: license.bot,
         indicator: license.indicator,
         signal: license.signal,
-        mtAccountNo: license.mtAccountNo,
+        mtAccountNo: boundAccount,
+        expiresAt: license.expiresAt,
       },
     };
   }

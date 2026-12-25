@@ -4,7 +4,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 export class VerifyLicenseDto {
   @ApiProperty({
     description: 'Mã License Key cấp cho Bot EA, Indicator hoặc Signal',
-    example: 'EA-DEMO-2026-8888',
+    example: 'EA-XXXX-XXXX-XXXX',
   })
   @IsString()
   @IsNotEmpty()

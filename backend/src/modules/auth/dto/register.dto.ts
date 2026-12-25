@@ -11,7 +11,6 @@ export class RegisterDto {
 
   @ApiProperty({
     description: 'Mật khẩu (tối thiểu 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt)',
-    example: 'Password@123',
   })
   @IsString()
   @MinLength(8)

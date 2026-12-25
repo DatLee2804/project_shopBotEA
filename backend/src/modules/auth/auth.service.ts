@@ -8,6 +8,7 @@ import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+import { getRequiredEnv } from '../../common/env.util';
 
 @Injectable()
 export class AuthService {
@@ -97,7 +98,7 @@ export class AuthService {
   async refresh(refreshToken: string) {
     try {
       const payload = this.jwtService.verify(refreshToken, {
-        secret: process.env.JWT_REFRESH_SECRET || 'refresh-secret',
+        secret: getRequiredEnv('JWT_REFRESH_SECRET'),
       });
 
       const user = await this.prisma.user.findUnique({
@@ -164,11 +165,11 @@ export class AuthService {
 
     const [accessToken, refreshToken] = await Promise.all([
       this.jwtService.signAsync(payload, {
-        secret: process.env.JWT_ACCESS_SECRET || 'access-secret',
+        secret: getRequiredEnv('JWT_ACCESS_SECRET'),
         expiresIn: (process.env.JWT_ACCESS_EXPIRES_IN || '15m') as any,
       }),
       this.jwtService.signAsync(payload, {
-        secret: process.env.JWT_REFRESH_SECRET || 'refresh-secret',
+        secret: getRequiredEnv('JWT_REFRESH_SECRET'),
         expiresIn: (process.env.JWT_REFRESH_EXPIRES_IN || '7d') as any,
       }),
     ]);

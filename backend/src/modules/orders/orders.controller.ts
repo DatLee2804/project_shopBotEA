@@ -11,9 +11,9 @@ import {
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
 import { OrdersService } from './orders.service';
 import { CheckoutDto } from './dto/checkout.dto';
+import { ManualOrderDto } from './dto/manual-order.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Role } from '@prisma/client';
@@ -42,13 +42,24 @@ export class OrdersController {
   @ApiBearerAuth()
   @Post('checkout')
   @ApiOperation({
-    summary: '[CREATE] Thanh toán mua Bot EA hoặc Indicator (Tự động sinh License Key)',
+    summary: '[CREATE] Tạo đơn mua đứt Bot/Indicator hoặc đăng ký Signal 1 tháng',
   })
   checkout(
     @Body() dto: CheckoutDto,
     @CurrentUser() user: { id: string },
   ) {
     return this.ordersService.checkout(dto, user.id);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN)
+  @Post('manual')
+  @ApiOperation({
+    summary: '[CREATE] Admin tạo đơn thủ công (PENDING) cho khách theo email và gói thuê/mua',
+  })
+  createManualOrder(@Body() dto: ManualOrderDto) {
+    return this.ordersService.createManualOrder(dto);
   }
 
   @ApiBearerAuth()
@@ -77,18 +88,11 @@ export class OrdersController {
   @ApiBearerAuth()
   @Get(':botId/download')
   @ApiOperation({ summary: '[READ] Lấy link tải file gốc .ex4/.ex5 cho sản phẩm đã sở hữu' })
-  @ApiParam({ name: 'botId', description: 'UUID của Bot EA hoặc Indicator' })
+  @ApiParam({ name: 'botId', description: 'UUID của Bot EA, Indicator hoặc Signal' })
   getDownloadUrl(
     @Param('botId') botId: string,
     @CurrentUser() user: { id: string },
   ) {
     return this.ordersService.getDownloadUrl(botId, user.id);
-  }
-
-  @Public()
-  @Post('webhook')
-  @ApiOperation({ summary: 'Webhook nhận thông báo từ cổng thanh toán' })
-  handleWebhook(@Body() body: Record<string, any>) {
-    return this.ordersService.handleWebhook(body);
   }
 }
