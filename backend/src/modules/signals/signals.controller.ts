@@ -15,6 +15,10 @@ import { CreateSignalDto } from './dto/create-signal.dto';
 import { UpdateSignalDto } from './dto/update-signal.dto';
 import { UpdateSignalStatusDto } from './dto/update-signal-status.dto';
 import { QuerySignalsDto } from './dto/query-signals.dto';
+import {
+  ConfirmUploadDto,
+  RequestUploadUrlDto,
+} from '../storage/dto/upload-file.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -92,13 +96,29 @@ export class SignalsController {
     return this.signalsService.updateStatus(id, dto);
   }
 
+  @Public()
+  @Get(':id/demo-download')
+  @ApiOperation({ summary: '[READ] Lấy link tải file dùng thử Demo của Signal (nếu có)' })
+  getDemoDownloadUrl(@Param('id') id: string) {
+    return this.signalsService.getDemoDownloadUrl(id);
+  }
+
   @ApiBearerAuth()
   @UseGuards(RolesGuard)
   @Roles(Role.ADMIN)
   @Post(':id/upload')
-  @ApiOperation({ summary: 'Kiểm tra quyền upload file EA Copier cho Signal' })
-  upload(@Param('id') id: string) {
-    return this.signalsService.upload(id);
+  @ApiOperation({ summary: 'Tạo link ký sẵn upload file EA Copier lên Cloudflare R2 cho Signal' })
+  upload(@Param('id') id: string, @Body() dto: RequestUploadUrlDto) {
+    return this.signalsService.requestUploadUrl(id, dto);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN)
+  @Post(':id/upload/confirm')
+  @ApiOperation({ summary: 'Xác nhận file đã upload lên R2 và cập nhật fileKey/demoFileKey cho Signal' })
+  confirmUpload(@Param('id') id: string, @Body() dto: ConfirmUploadDto) {
+    return this.signalsService.confirmUpload(id, dto);
   }
 
   @ApiBearerAuth()

@@ -30,6 +30,8 @@ export interface ProductFormSubmitPayload {
   productType: ProductType;
   editingId: string | null;
   data: Record<string, any>;
+  mainFile?: File | null;
+  demoFile?: File | null;
 }
 
 interface ProductFormBuilderProps {
@@ -90,6 +92,8 @@ export function ProductFormBuilder({
   );
   const [mainFileName, setMainFileName] = useState('');
   const [demoFileName, setDemoFileName] = useState('');
+  const [mainFile, setMainFile] = useState<File | null>(null);
+  const [demoFile, setDemoFile] = useState<File | null>(null);
   const mainFileRef = useRef<HTMLInputElement>(null);
   const demoFileRef = useRef<HTMLInputElement>(null);
 
@@ -269,10 +273,11 @@ export function ProductFormBuilder({
         await onSubmit({
           productType: 'BOT_EA',
           editingId,
+          mainFile,
+          demoFile,
           data: {
             ...common,
-            fileKey: `bots/${slugPreview}/${mainFileName || 'main.ex5'}`,
-            demoFileKey: demoFileName ? `bots/${slugPreview}/${demoFileName}` : undefined,
+            ...(editingId ? {} : { fileKey: '' }),
             winRate: parseFloat(winRate) || 75,
             maxDrawdown: parseFloat(maxDrawdown) || 10,
             profitFactor: parseFloat(profitFactor) || 2.0,
@@ -283,10 +288,11 @@ export function ProductFormBuilder({
         await onSubmit({
           productType: 'INDICATOR',
           editingId,
+          mainFile,
+          demoFile,
           data: {
             ...common,
-            fileKey: `indicators/${slugPreview}/${mainFileName || 'main.ex5'}`,
-            demoFileKey: demoFileName ? `indicators/${slugPreview}/${demoFileName}` : undefined,
+            ...(editingId ? {} : { fileKey: '' }),
             category,
             accuracyRate: parseFloat(accuracyRate) || 85,
             isNonRepaint,
@@ -298,10 +304,11 @@ export function ProductFormBuilder({
         await onSubmit({
           productType: 'SIGNAL',
           editingId,
+          mainFile,
+          demoFile,
           data: {
             ...common,
-            fileKey: `signals/${slugPreview}/${mainFileName || 'oceanea_copier.ex5'}`,
-            demoFileKey: demoFileName ? `signals/${slugPreview}/${demoFileName}` : undefined,
+            ...(editingId ? {} : { fileKey: '' }),
             category: signalCategory,
             riskLevel,
             growthPercent: parseFloat(growthPercent) || 120,
@@ -779,7 +786,10 @@ export function ProductFormBuilder({
                 className="hidden"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
-                  if (f) setMainFileName(f.name);
+                  if (f) {
+                    setMainFile(f);
+                    setMainFileName(f.name);
+                  }
                 }}
               />
               <button
@@ -789,9 +799,13 @@ export function ProductFormBuilder({
               >
                 <Upload className="w-4 h-4 mx-auto mb-1 text-slate-400" />
                 {mainFileName ? (
-                  <span className="font-bold text-ocean-700">{mainFileName}</span>
+                  <span className="font-bold text-ocean-700">Sẽ upload R2: {mainFileName}</span>
+                ) : editingItem?.fileKey ? (
+                  <span className="font-mono text-[11px] text-emerald-700">
+                    Đã có file: {editingItem.fileKey.split('/').pop()} (bấm để thay)
+                  </span>
                 ) : (
-                  <span>Chọn file bản chính (.ex4 / .ex5)</span>
+                  <span>Upload file bản chính lên R2 (.ex4 / .ex5, tối đa 25MB)</span>
                 )}
               </button>
             </div>
@@ -804,7 +818,10 @@ export function ProductFormBuilder({
                 className="hidden"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
-                  if (f) setDemoFileName(f.name);
+                  if (f) {
+                    setDemoFile(f);
+                    setDemoFileName(f.name);
+                  }
                 }}
               />
               <button
@@ -814,9 +831,13 @@ export function ProductFormBuilder({
               >
                 <Upload className="w-4 h-4 mx-auto mb-1 text-slate-400" />
                 {demoFileName ? (
-                  <span className="font-bold text-emerald-700">{demoFileName}</span>
+                  <span className="font-bold text-emerald-700">Sẽ upload Demo R2: {demoFileName}</span>
+                ) : editingItem?.demoFileKey ? (
+                  <span className="font-mono text-[11px] text-emerald-700">
+                    Đã có Demo: {editingItem.demoFileKey.split('/').pop()} (bấm để thay)
+                  </span>
                 ) : (
-                  <span>Chọn file bản Demo (không bắt buộc)</span>
+                  <span>Upload file bản Demo lên R2 (không bắt buộc)</span>
                 )}
               </button>
             </div>

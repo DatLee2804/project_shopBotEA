@@ -214,53 +214,137 @@ export default function AdminDashboardPage() {
     };
   }, []);
 
+  // Upload trực tiếp lên Cloudflare R2 bằng presigned PUT URL rồi xác nhận lại với backend
+  const uploadProductFileToR2 = async (
+    productType: 'BOT_EA' | 'INDICATOR' | 'SIGNAL',
+    productId: string,
+    kind: 'main' | 'demo',
+    file: File,
+  ) => {
+    const api =
+      productType === 'BOT_EA'
+        ? botsApi
+        : productType === 'INDICATOR'
+          ? indicatorsApi
+          : signalsApi;
+
+    const presignRes = await api.requestUploadUrl(productId, {
+      fileName: file.name,
+      fileSize: file.size,
+      kind,
+    });
+    if (!presignRes.data.success || !presignRes.data.data?.uploadUrl) {
+      throw new Error('Không thể tạo link upload Cloudflare R2.');
+    }
+
+    const { uploadUrl, fileKey } = presignRes.data.data;
+    const putRes = await fetch(uploadUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: file,
+    });
+    if (!putRes.ok) {
+      throw new Error(`Upload file lên R2 thất bại (HTTP ${putRes.status}).`);
+    }
+
+    const confirmRes = await api.confirmUpload(productId, { fileKey, kind });
+    if (!confirmRes.data.success || !confirmRes.data.data) {
+      throw new Error('Xác nhận file sau khi upload R2 thất bại.');
+    }
+    return confirmRes.data.data;
+  };
+
   // Unified Create / Update Handler for ProductFormBuilder (chỉ cập nhật UI khi server thành công)
   const handleProductFormSubmit = async ({
     productType,
     editingId,
     data,
+    mainFile,
+    demoFile,
   }: ProductFormSubmitPayload) => {
     try {
       if (productType === 'BOT_EA') {
+        let saved: Bot;
         if (editingId) {
           const res = await botsApi.updateBot(editingId, data);
           if (!res.data.success || !res.data.data) throw new Error('Cập nhật Bot thất bại');
-          setBots((prev) => prev.map((b) => (b.id === editingId ? res.data.data : b)));
-          setToastMsg({ type: 'success', message: `Đã cập nhật Bot Trading "${data.title}"!` });
+          saved = res.data.data;
         } else {
           const res = await botsApi.createBot(data);
           if (!res.data.success || !res.data.data) throw new Error('Tạo Bot thất bại');
-          setBots((prev) => [res.data.data, ...prev]);
-          setToastMsg({ type: 'success', message: `Đã đăng Bot Trading "${data.title}" thành công!` });
+          saved = res.data.data;
         }
+        if (mainFile) {
+          saved = (await uploadProductFileToR2('BOT_EA', saved.id, 'main', mainFile)) as Bot;
+        }
+        if (demoFile) {
+          saved = (await uploadProductFileToR2('BOT_EA', saved.id, 'demo', demoFile)) as Bot;
+        }
+        setBots((prev) =>
+          editingId ? prev.map((b) => (b.id === editingId ? saved : b)) : [saved, ...prev],
+        );
+        setToastMsg({
+          type: 'success',
+          message: editingId
+            ? `Đã cập nhật Bot Trading "${saved.title}"!`
+            : `Đã đăng Bot Trading "${saved.title}" thành công!`,
+        });
         setShowBotForm(false);
         setEditingBot(null);
       } else if (productType === 'INDICATOR') {
+        let saved: Indicator;
         if (editingId) {
           const res = await indicatorsApi.updateIndicator(editingId, data);
           if (!res.data.success || !res.data.data) throw new Error('Cập nhật Indicator thất bại');
-          setIndicators((prev) => prev.map((i) => (i.id === editingId ? res.data.data : i)));
-          setToastMsg({ type: 'success', message: `Đã cập nhật Indicator "${data.title}"!` });
+          saved = res.data.data;
         } else {
           const res = await indicatorsApi.createIndicator(data);
           if (!res.data.success || !res.data.data) throw new Error('Tạo Indicator thất bại');
-          setIndicators((prev) => [res.data.data, ...prev]);
-          setToastMsg({ type: 'success', message: `Đã đăng Indicator "${data.title}" thành công!` });
+          saved = res.data.data;
         }
+        if (mainFile) {
+          saved = (await uploadProductFileToR2('INDICATOR', saved.id, 'main', mainFile)) as Indicator;
+        }
+        if (demoFile) {
+          saved = (await uploadProductFileToR2('INDICATOR', saved.id, 'demo', demoFile)) as Indicator;
+        }
+        setIndicators((prev) =>
+          editingId ? prev.map((i) => (i.id === editingId ? saved : i)) : [saved, ...prev],
+        );
+        setToastMsg({
+          type: 'success',
+          message: editingId
+            ? `Đã cập nhật Indicator "${saved.title}"!`
+            : `Đã đăng Indicator "${saved.title}" thành công!`,
+        });
         setShowIndicatorForm(false);
         setEditingIndicator(null);
       } else if (productType === 'SIGNAL') {
+        let saved: Signal;
         if (editingId) {
           const res = await signalsApi.updateSignal(editingId, data);
           if (!res.data.success || !res.data.data) throw new Error('Cập nhật Signal thất bại');
-          setSignals((prev) => prev.map((s) => (s.id === editingId ? res.data.data : s)));
-          setToastMsg({ type: 'success', message: `Đã cập nhật Signal "${data.title}"!` });
+          saved = res.data.data;
         } else {
           const res = await signalsApi.createSignal(data);
           if (!res.data.success || !res.data.data) throw new Error('Tạo Signal thất bại');
-          setSignals((prev) => [res.data.data, ...prev]);
-          setToastMsg({ type: 'success', message: `Đã đăng kênh Signal "${data.title}" thành công!` });
+          saved = res.data.data;
         }
+        if (mainFile) {
+          saved = (await uploadProductFileToR2('SIGNAL', saved.id, 'main', mainFile)) as Signal;
+        }
+        if (demoFile) {
+          saved = (await uploadProductFileToR2('SIGNAL', saved.id, 'demo', demoFile)) as Signal;
+        }
+        setSignals((prev) =>
+          editingId ? prev.map((s) => (s.id === editingId ? saved : s)) : [saved, ...prev],
+        );
+        setToastMsg({
+          type: 'success',
+          message: editingId
+            ? `Đã cập nhật Signal "${saved.title}"!`
+            : `Đã đăng kênh Signal "${saved.title}" thành công!`,
+        });
         setShowSignalForm(false);
         setEditingSignal(null);
       }

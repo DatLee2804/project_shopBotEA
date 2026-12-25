@@ -1,5 +1,11 @@
 import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { StorageService } from '../storage/storage.service';
+import {
+  ConfirmUploadDto,
+  RequestUploadUrlDto,
+  UploadFileKind,
+} from '../storage/dto/upload-file.dto';
 import { CreateIndicatorDto } from './dto/create-indicator.dto';
 import { UpdateIndicatorStatusDto } from './dto/update-indicator-status.dto';
 import { QueryIndicatorsDto } from './dto/query-indicators.dto';
@@ -8,7 +14,10 @@ import { Prisma, Platform, IndicatorStatus } from '@prisma/client';
 
 @Injectable()
 export class IndicatorsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private storageService: StorageService,
+  ) {}
 
   async findAll(query: QueryIndicatorsDto) {
     const {
@@ -181,11 +190,10 @@ export class IndicatorsService {
     return { success: true, data: indicator };
   }
 
-  async upload(indicatorId: string) {
+  async requestUploadUrl(indicatorId: string, dto: RequestUploadUrlDto) {
     const indicator = await this.prisma.indicator.findUnique({
       where: { id: indicatorId },
     });
-
     if (!indicator) {
       throw new HttpException(
         { errorCode: 'IND_001', message: 'Không tìm thấy Indicator yêu cầu' },
@@ -193,13 +201,75 @@ export class IndicatorsService {
       );
     }
 
+    const kind = dto.kind || UploadFileKind.MAIN;
+    const presigned = await this.storageService.createPresignedUploadUrl(
+      'indicators',
+      indicator.id,
+      kind,
+      dto.fileName,
+      dto.fileSize,
+    );
+
     return {
       success: true,
       data: {
-        message: 'Indicator upload endpoint ready',
         indicatorId: indicator.id,
+        kind,
+        ...presigned,
       },
     };
+  }
+
+  async confirmUpload(indicatorId: string, dto: ConfirmUploadDto) {
+    const indicator = await this.prisma.indicator.findUnique({
+      where: { id: indicatorId },
+    });
+    if (!indicator) {
+      throw new HttpException(
+        { errorCode: 'IND_001', message: 'Không tìm thấy Indicator yêu cầu' },
+        HttpStatus.NOT_FOUND,
+      );
+    }
+
+    const kind = dto.kind || UploadFileKind.MAIN;
+    await this.storageService.verifyUploadedObject(
+      dto.fileKey,
+      `indicators/${indicator.id}/`,
+    );
+
+    const updated = await this.prisma.indicator.update({
+      where: { id: indicator.id },
+      data:
+        kind === UploadFileKind.DEMO
+          ? { demoFileKey: dto.fileKey }
+          : { fileKey: dto.fileKey },
+    });
+
+    return { success: true, data: updated };
+  }
+
+  async getDemoDownloadUrl(indicatorId: string) {
+    const indicator = await this.prisma.indicator.findUnique({
+      where: { id: indicatorId },
+    });
+    if (!indicator || indicator.status !== 'APPROVED') {
+      throw new HttpException(
+        { errorCode: 'IND_001', message: 'Không tìm thấy Indicator yêu cầu' },
+        HttpStatus.NOT_FOUND,
+      );
+    }
+
+    if (!indicator.demoFileKey?.trim()) {
+      throw new HttpException(
+        { errorCode: 'STORAGE_DEMO_NOT_FOUND', message: 'Sản phẩm này hiện chưa có file dùng thử Demo' },
+        HttpStatus.NOT_FOUND,
+      );
+    }
+
+    const downloadUrl = await this.storageService.getPresignedDownloadUrl(
+      indicator.demoFileKey,
+    );
+    return { success: true, data: { downloadUrl } };
   }
 
   async updateStatus(indicatorId: string, dto: UpdateIndicatorStatusDto) {

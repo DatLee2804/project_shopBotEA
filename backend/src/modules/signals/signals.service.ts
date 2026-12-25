@@ -1,5 +1,11 @@
 import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { StorageService } from '../storage/storage.service';
+import {
+  ConfirmUploadDto,
+  RequestUploadUrlDto,
+  UploadFileKind,
+} from '../storage/dto/upload-file.dto';
 import { CreateSignalDto } from './dto/create-signal.dto';
 import { UpdateSignalStatusDto } from './dto/update-signal-status.dto';
 import { QuerySignalsDto } from './dto/query-signals.dto';
@@ -8,7 +14,10 @@ import { Prisma, Platform, SignalStatus } from '@prisma/client';
 
 @Injectable()
 export class SignalsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private storageService: StorageService,
+  ) {}
 
   async findAll(query: QuerySignalsDto) {
     const {
@@ -187,11 +196,10 @@ export class SignalsService {
     return { success: true, data: signal };
   }
 
-  async upload(signalId: string) {
+  async requestUploadUrl(signalId: string, dto: RequestUploadUrlDto) {
     const signal = await this.prisma.signal.findUnique({
       where: { id: signalId },
     });
-
     if (!signal) {
       throw new HttpException(
         { errorCode: 'SIG_001', message: 'Không tìm thấy Signal yêu cầu' },
@@ -199,13 +207,75 @@ export class SignalsService {
       );
     }
 
+    const kind = dto.kind || UploadFileKind.MAIN;
+    const presigned = await this.storageService.createPresignedUploadUrl(
+      'signals',
+      signal.id,
+      kind,
+      dto.fileName,
+      dto.fileSize,
+    );
+
     return {
       success: true,
       data: {
-        message: 'Signal copier upload endpoint ready',
         signalId: signal.id,
+        kind,
+        ...presigned,
       },
     };
+  }
+
+  async confirmUpload(signalId: string, dto: ConfirmUploadDto) {
+    const signal = await this.prisma.signal.findUnique({
+      where: { id: signalId },
+    });
+    if (!signal) {
+      throw new HttpException(
+        { errorCode: 'SIG_001', message: 'Không tìm thấy Signal yêu cầu' },
+        HttpStatus.NOT_FOUND,
+      );
+    }
+
+    const kind = dto.kind || UploadFileKind.MAIN;
+    await this.storageService.verifyUploadedObject(
+      dto.fileKey,
+      `signals/${signal.id}/`,
+    );
+
+    const updated = await this.prisma.signal.update({
+      where: { id: signal.id },
+      data:
+        kind === UploadFileKind.DEMO
+          ? { demoFileKey: dto.fileKey }
+          : { fileKey: dto.fileKey },
+    });
+
+    return { success: true, data: updated };
+  }
+
+  async getDemoDownloadUrl(signalId: string) {
+    const signal = await this.prisma.signal.findUnique({
+      where: { id: signalId },
+    });
+    if (!signal || signal.status !== 'APPROVED') {
+      throw new HttpException(
+        { errorCode: 'SIG_001', message: 'Không tìm thấy Signal yêu cầu' },
+        HttpStatus.NOT_FOUND,
+      );
+    }
+
+    if (!signal.demoFileKey?.trim()) {
+      throw new HttpException(
+        { errorCode: 'STORAGE_DEMO_NOT_FOUND', message: 'Sản phẩm này hiện chưa có file dùng thử Demo' },
+        HttpStatus.NOT_FOUND,
+      );
+    }
+
+    const downloadUrl = await this.storageService.getPresignedDownloadUrl(
+      signal.demoFileKey,
+    );
+    return { success: true, data: { downloadUrl } };
   }
 
   async updateStatus(signalId: string, dto: UpdateSignalStatusDto) {

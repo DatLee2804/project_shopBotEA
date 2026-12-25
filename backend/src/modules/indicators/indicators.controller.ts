@@ -15,6 +15,10 @@ import { CreateIndicatorDto } from './dto/create-indicator.dto';
 import { UpdateIndicatorDto } from './dto/update-indicator.dto';
 import { UpdateIndicatorStatusDto } from './dto/update-indicator-status.dto';
 import { QueryIndicatorsDto } from './dto/query-indicators.dto';
+import {
+  ConfirmUploadDto,
+  RequestUploadUrlDto,
+} from '../storage/dto/upload-file.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -90,13 +94,29 @@ export class IndicatorsController {
     return this.indicatorsService.updateStatus(id, dto);
   }
 
+  @Public()
+  @Get(':id/demo-download')
+  @ApiOperation({ summary: '[READ] Lấy link tải file dùng thử Demo của Indicator (nếu có)' })
+  getDemoDownloadUrl(@Param('id') id: string) {
+    return this.indicatorsService.getDemoDownloadUrl(id);
+  }
+
   @ApiBearerAuth()
   @UseGuards(RolesGuard)
   @Roles(Role.ADMIN)
   @Post(':id/upload')
-  @ApiOperation({ summary: 'Kiểm tra quyền upload file .ex4/.ex5 cho Indicator' })
-  upload(@Param('id') id: string) {
-    return this.indicatorsService.upload(id);
+  @ApiOperation({ summary: 'Tạo link ký sẵn upload file .ex4/.ex5 lên Cloudflare R2 cho Indicator' })
+  upload(@Param('id') id: string, @Body() dto: RequestUploadUrlDto) {
+    return this.indicatorsService.requestUploadUrl(id, dto);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN)
+  @Post(':id/upload/confirm')
+  @ApiOperation({ summary: 'Xác nhận file đã upload lên R2 và cập nhật fileKey/demoFileKey cho Indicator' })
+  confirmUpload(@Param('id') id: string, @Body() dto: ConfirmUploadDto) {
+    return this.indicatorsService.confirmUpload(id, dto);
   }
 
   @ApiBearerAuth()

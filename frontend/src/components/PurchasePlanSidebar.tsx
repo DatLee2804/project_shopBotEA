@@ -5,7 +5,12 @@ import Link from 'next/link';
 import { Platform, ProductType } from '@/types';
 import { Button } from '@/components/ui/Button';
 import { formatCurrency, formatDate } from '@/lib/utils';
-import { inquiriesApi } from '@/lib/api-client';
+import {
+  botsApi,
+  indicatorsApi,
+  inquiriesApi,
+  signalsApi,
+} from '@/lib/api-client';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useLanguage } from '@/components/LanguageProvider';
 import {
@@ -70,6 +75,7 @@ export function PurchasePlanSidebar({
   const [capitalRange, setCapitalRange] = useState('$500 - $2,000');
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [downloadingDemo, setDownloadingDemo] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const submittingRef = useRef(false);
   const [submittedRequest, setSubmittedRequest] = useState<{
@@ -160,13 +166,35 @@ export function PurchasePlanSidebar({
     }
   };
 
-  const handleDownloadDemo = () => {
-    onToast({
-      type: 'success',
-      message: isSignal
-        ? `Đang tải bộ EA Signal Copier bản thử nghiệm (${title.toLowerCase().replace(/\s+/g, '_')}_copier.${fileExt})...`
-        : `Đang tải file bản dùng thử Demo (${title.toLowerCase().replace(/\s+/g, '_')}_demo.${fileExt})...`,
-    });
+  const handleDownloadDemo = async () => {
+    if (!demoFileKey?.trim() || downloadingDemo) return;
+    setDownloadingDemo(true);
+    try {
+      const res = isSignal
+        ? await signalsApi.getDemoDownloadUrl(productId)
+        : isIndicator
+          ? await indicatorsApi.getDemoDownloadUrl(productId)
+          : await botsApi.getDemoDownloadUrl(productId);
+
+      if (res.data.success && res.data.data?.downloadUrl) {
+        window.open(res.data.data.downloadUrl, '_blank', 'noopener,noreferrer');
+        onToast({
+          type: 'success',
+          message: 'Đã mở đường dẫn tải bản dùng thử Demo (hết hạn sau 60 giây).',
+        });
+      } else {
+        throw new Error('Không thể tạo link tải Demo.');
+      }
+    } catch (err: any) {
+      onToast({
+        type: 'error',
+        message:
+          err?.response?.data?.message ||
+          'Không thể tải bản dùng thử lúc này. Vui lòng thử lại sau.',
+      });
+    } finally {
+      setDownloadingDemo(false);
+    }
   };
 
   return (
@@ -415,11 +443,13 @@ export function PurchasePlanSidebar({
                 {t.sidebar.submitBtn}
               </Button>
 
-              {demoFileKey !== null && (
+              {Boolean(demoFileKey?.trim()) && (
                 <Button
                   type="button"
                   variant="secondary"
                   size="lg"
+                  isLoading={downloadingDemo}
+                  disabled={downloadingDemo}
                   className="w-full text-xs font-semibold"
                   onClick={handleDownloadDemo}
                 >

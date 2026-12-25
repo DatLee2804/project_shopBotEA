@@ -15,6 +15,10 @@ import { CreateBotDto } from './dto/create-bot.dto';
 import { UpdateBotDto } from './dto/update-bot.dto';
 import { UpdateBotStatusDto } from './dto/update-bot-status.dto';
 import { QueryBotsDto } from './dto/query-bots.dto';
+import {
+  ConfirmUploadDto,
+  RequestUploadUrlDto,
+} from '../storage/dto/upload-file.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -90,16 +94,35 @@ export class BotsController {
     return this.botsService.updateStatus(id, dto);
   }
 
+  @Public()
+  @Get(':id/demo-download')
+  @ApiOperation({ summary: '[READ] Lấy link tải file dùng thử Demo của Bot EA (nếu có)' })
+  getDemoDownloadUrl(@Param('id') id: string) {
+    return this.botsService.getDemoDownloadUrl(id);
+  }
+
   @ApiBearerAuth()
   @UseGuards(RolesGuard)
   @Roles(Role.ADMIN)
   @Post(':id/upload')
-  @ApiOperation({ summary: 'Kiểm tra quyền upload file thực thi .ex4/.ex5 cho Bot EA' })
+  @ApiOperation({ summary: 'Tạo link ký sẵn upload file .ex4/.ex5 lên Cloudflare R2 cho Bot EA' })
   upload(
     @Param('id') id: string,
-    @CurrentUser() user: { id: string },
+    @Body() dto: RequestUploadUrlDto,
   ) {
-    return this.botsService.upload(id, user.id);
+    return this.botsService.requestUploadUrl(id, dto);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN)
+  @Post(':id/upload/confirm')
+  @ApiOperation({ summary: 'Xác nhận file đã upload lên R2 và cập nhật fileKey/demoFileKey cho Bot EA' })
+  confirmUpload(
+    @Param('id') id: string,
+    @Body() dto: ConfirmUploadDto,
+  ) {
+    return this.botsService.confirmUpload(id, dto);
   }
 
   @ApiBearerAuth()

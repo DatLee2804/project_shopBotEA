@@ -151,10 +151,14 @@ export const botsApi = {
   createBot: (data: Partial<Bot>) =>
     apiClient.post<ApiResponse<Bot>>('/bots', data),
 
-  uploadBotFile: (id: string, formData: FormData) =>
-    apiClient.post<ApiResponse<{ fileKey: string; demoFileKey?: string }>>(`/bots/${id}/upload`, formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    }),
+  requestUploadUrl: (id: string, body: { fileName: string; fileSize: number; kind: 'main' | 'demo' }) =>
+    apiClient.post<ApiResponse<{ uploadUrl: string; fileKey: string; expiresIn: number }>>(`/bots/${id}/upload`, body),
+
+  confirmUpload: (id: string, body: { fileKey: string; kind: 'main' | 'demo' }) =>
+    apiClient.post<ApiResponse<Bot>>(`/bots/${id}/upload/confirm`, body),
+
+  getDemoDownloadUrl: (id: string) =>
+    apiClient.get<ApiResponse<{ downloadUrl: string }>>(`/bots/${id}/demo-download`),
 
   updateStatus: (id: string, status: 'APPROVED' | 'REJECTED') =>
     apiClient.patch<ApiResponse<Bot>>(`/bots/${id}/status`, { status }),
@@ -184,10 +188,14 @@ export const indicatorsApi = {
   createIndicator: (data: Partial<Indicator>) =>
     apiClient.post<ApiResponse<Indicator>>('/indicators', data),
 
-  uploadIndicatorFile: (id: string, formData: FormData) =>
-    apiClient.post<ApiResponse<{ fileKey: string; demoFileKey?: string }>>(`/indicators/${id}/upload`, formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    }),
+  requestUploadUrl: (id: string, body: { fileName: string; fileSize: number; kind: 'main' | 'demo' }) =>
+    apiClient.post<ApiResponse<{ uploadUrl: string; fileKey: string; expiresIn: number }>>(`/indicators/${id}/upload`, body),
+
+  confirmUpload: (id: string, body: { fileKey: string; kind: 'main' | 'demo' }) =>
+    apiClient.post<ApiResponse<Indicator>>(`/indicators/${id}/upload/confirm`, body),
+
+  getDemoDownloadUrl: (id: string) =>
+    apiClient.get<ApiResponse<{ downloadUrl: string }>>(`/indicators/${id}/demo-download`),
 
   updateStatus: (id: string, status: 'APPROVED' | 'REJECTED') =>
     apiClient.patch<ApiResponse<Indicator>>(`/indicators/${id}/status`, { status }),
@@ -217,10 +225,14 @@ export const signalsApi = {
   createSignal: (data: Partial<Signal>) =>
     apiClient.post<ApiResponse<Signal>>('/signals', data),
 
-  uploadSignalFile: (id: string, formData: FormData) =>
-    apiClient.post<ApiResponse<{ fileKey: string; demoFileKey?: string }>>(`/signals/${id}/upload`, formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    }),
+  requestUploadUrl: (id: string, body: { fileName: string; fileSize: number; kind: 'main' | 'demo' }) =>
+    apiClient.post<ApiResponse<{ uploadUrl: string; fileKey: string; expiresIn: number }>>(`/signals/${id}/upload`, body),
+
+  confirmUpload: (id: string, body: { fileKey: string; kind: 'main' | 'demo' }) =>
+    apiClient.post<ApiResponse<Signal>>(`/signals/${id}/upload/confirm`, body),
+
+  getDemoDownloadUrl: (id: string) =>
+    apiClient.get<ApiResponse<{ downloadUrl: string }>>(`/signals/${id}/demo-download`),
 
   updateStatus: (id: string, status: 'APPROVED' | 'REJECTED') =>
     apiClient.patch<ApiResponse<Signal>>(`/signals/${id}/status`, { status }),

@@ -1,5 +1,11 @@
 import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { StorageService } from '../storage/storage.service';
+import {
+  ConfirmUploadDto,
+  RequestUploadUrlDto,
+  UploadFileKind,
+} from '../storage/dto/upload-file.dto';
 import { CreateBotDto } from './dto/create-bot.dto';
 import { UpdateBotStatusDto } from './dto/update-bot-status.dto';
 import { QueryBotsDto } from './dto/query-bots.dto';
@@ -8,7 +14,10 @@ import { Prisma, Platform, BotStatus } from '@prisma/client';
 
 @Injectable()
 export class BotsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private storageService: StorageService,
+  ) {}
 
   async findAll(query: QueryBotsDto) {
     const {
@@ -184,11 +193,8 @@ export class BotsService {
     return { success: true, data: bot };
   }
 
-  async upload(botId: string, sellerId: string) {
-    const bot = await this.prisma.bot.findUnique({
-      where: { id: botId },
-    });
-
+  async requestUploadUrl(botId: string, dto: RequestUploadUrlDto) {
+    const bot = await this.prisma.bot.findUnique({ where: { id: botId } });
     if (!bot) {
       throw new HttpException(
         { errorCode: 'BOT_001', message: 'Không tìm thấy Bot EA yêu cầu' },
@@ -196,20 +202,69 @@ export class BotsService {
       );
     }
 
-    if (bot.sellerId !== sellerId) {
-      throw new HttpException(
-        { errorCode: 'BOT_004', message: 'Bạn không phải là tác giả của Bot này' },
-        HttpStatus.FORBIDDEN,
-      );
-    }
+    const kind = dto.kind || UploadFileKind.MAIN;
+    const presigned = await this.storageService.createPresignedUploadUrl(
+      'bots',
+      bot.id,
+      kind,
+      dto.fileName,
+      dto.fileSize,
+    );
 
     return {
       success: true,
       data: {
-        message: 'Upload endpoint ready',
         botId: bot.id,
+        kind,
+        ...presigned,
       },
     };
+  }
+
+  async confirmUpload(botId: string, dto: ConfirmUploadDto) {
+    const bot = await this.prisma.bot.findUnique({ where: { id: botId } });
+    if (!bot) {
+      throw new HttpException(
+        { errorCode: 'BOT_001', message: 'Không tìm thấy Bot EA yêu cầu' },
+        HttpStatus.NOT_FOUND,
+      );
+    }
+
+    const kind = dto.kind || UploadFileKind.MAIN;
+    await this.storageService.verifyUploadedObject(dto.fileKey, `bots/${bot.id}/`);
+
+    const updated = await this.prisma.bot.update({
+      where: { id: bot.id },
+      data:
+        kind === UploadFileKind.DEMO
+          ? { demoFileKey: dto.fileKey }
+          : { fileKey: dto.fileKey },
+    });
+
+    return {
+      success: true,
+      data: updated,
+    };
+  }
+
+  async getDemoDownloadUrl(botId: string) {
+    const bot = await this.prisma.bot.findUnique({ where: { id: botId } });
+    if (!bot || bot.status !== 'APPROVED') {
+      throw new HttpException(
+        { errorCode: 'BOT_001', message: 'Không tìm thấy Bot EA yêu cầu' },
+        HttpStatus.NOT_FOUND,
+      );
+    }
+
+    if (!bot.demoFileKey?.trim()) {
+      throw new HttpException(
+        { errorCode: 'STORAGE_DEMO_NOT_FOUND', message: 'Sản phẩm này hiện chưa có file dùng thử Demo' },
+        HttpStatus.NOT_FOUND,
+      );
+    }
+
+    const downloadUrl = await this.storageService.getPresignedDownloadUrl(bot.demoFileKey);
+    return { success: true, data: { downloadUrl } };
   }
 
   async updateStatus(botId: string, dto: UpdateBotStatusDto) {
