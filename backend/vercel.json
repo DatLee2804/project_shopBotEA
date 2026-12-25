@@ -11,5 +11,11 @@
     "api/index.js": {
       "includeFiles": "dist/**"
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/v1/health",
+      "schedule": "0 8 * * *"
+    }
+  ]
 }
