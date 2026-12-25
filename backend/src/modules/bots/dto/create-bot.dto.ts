@@ -126,4 +126,11 @@ export class CreateBotDto {
   @IsOptional()
   @Type(() => Number)
   minDeposit?: number;
+
+  @ApiPropertyOptional({
+    description: 'Link kiểm chứng Myfxbook hoặc MQL5 (https)',
+  })
+  @IsString()
+  @IsOptional()
+  verifyUrl?: string;
 }

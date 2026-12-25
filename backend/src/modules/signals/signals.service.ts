@@ -1,5 +1,6 @@
 import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { normalizeVerifyUrl } from '../../common/verify-url.util';
 import { StorageService } from '../storage/storage.service';
 import {
   ConfirmUploadDto,
@@ -174,7 +175,7 @@ export class SignalsService {
         price: dto.price || 0,
         platform: dto.platform || 'MT5',
         version: dto.version || 'Live-v1.0',
-        fileKey: dto.fileKey || `signals/${slug}/oceanea_copier.ex5`,
+        fileKey: dto.fileKey ?? '',
         demoFileKey: dto.demoFileKey,
         thumbnailUrl: dto.thumbnailUrl,
         category: dto.category || 'GOLD_SCALPING',
@@ -188,6 +189,7 @@ export class SignalsService {
         riskLevel: dto.riskLevel || 'LOW',
         brokerServer: dto.brokerServer || 'Exness-MT5Real',
         minDeposit: dto.minDeposit || 200,
+        verifyUrl: normalizeVerifyUrl(dto.verifyUrl),
         status: 'APPROVED',
         sellerId,
       },
@@ -336,6 +338,9 @@ export class SignalsService {
         ...(dto.riskLevel !== undefined && { riskLevel: dto.riskLevel }),
         ...(dto.brokerServer !== undefined && { brokerServer: dto.brokerServer }),
         ...(dto.minDeposit !== undefined && { minDeposit: dto.minDeposit }),
+        ...(dto.verifyUrl !== undefined && {
+          verifyUrl: normalizeVerifyUrl(dto.verifyUrl),
+        }),
         ...(dto.status !== undefined && { status: dto.status }),
       },
     });

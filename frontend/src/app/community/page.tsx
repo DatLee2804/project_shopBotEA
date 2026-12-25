@@ -3,17 +3,11 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useLanguage } from '@/components/LanguageProvider';
+import { contentApi } from '@/lib/api-client';
+import { CommunityLinkItem, CommunityPlatform } from '@/types';
 import {
-  CommunityLink,
-  CommunityPlatform,
-  DEFAULT_COMMUNITY_LINKS,
-  loadCommunityLinks,
-} from '@/lib/community-links';
-import {
-  Compass,
   CheckCircle2,
   ExternalLink,
-  Users,
   Headphones,
   ShieldCheck,
   Share2,
@@ -23,6 +17,8 @@ import {
   Play,
   Music2,
   Globe,
+  Loader2,
+  Info,
 } from 'lucide-react';
 
 function PlatformIcon({ platform }: { platform: CommunityPlatform }) {
@@ -82,11 +78,29 @@ function getPlatformTheme(platform: CommunityPlatform) {
 
 export default function CommunityBioPage() {
   const { t } = useLanguage();
-  const [links, setLinks] = useState<CommunityLink[]>(DEFAULT_COMMUNITY_LINKS);
+  const [links, setLinks] = useState<CommunityLinkItem[]>([]);
+  const [loading, setLoading] = useState(true);
   const [copiedBioUrl, setCopiedBioUrl] = useState(false);
 
   useEffect(() => {
-    setLinks(loadCommunityLinks().filter((item) => item.isActive));
+    let active = true;
+    contentApi
+      .getCommunityLinks()
+      .then((res) => {
+        if (!active) return;
+        if (res.data.success && Array.isArray(res.data.data)) {
+          setLinks(res.data.data.filter((item) => item.isActive));
+        }
+      })
+      .catch(() => {
+        if (active) setLinks([]);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleCopyBioLink = async () => {
@@ -120,7 +134,7 @@ export default function CommunityBioPage() {
             {copiedBioUrl ? (
               <>
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                <span>{t.community.copied}</span>
+                <span className="text-emerald-700">{t.community.copied}</span>
               </>
             ) : (
               <>
@@ -131,102 +145,83 @@ export default function CommunityBioPage() {
           </button>
         </div>
 
-        {/* Brand Bio Header Card */}
-        <div className="bg-white rounded-3xl border border-slate-200/90 p-7 sm:p-8 text-center shadow-lg relative overflow-hidden">
-          <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-r from-ocean-600 via-indigo-600 to-emerald-600 opacity-95" />
-
-          <div className="relative z-10 flex flex-col items-center pt-6">
-            <div className="w-20 h-20 rounded-3xl bg-black border-4 border-white shadow-xl overflow-hidden flex items-center justify-center mb-3">
-              <img
-                src="/logo-icon.jpg"
-                alt="AllBotHub Logo"
-                className="w-full h-full object-cover"
-              />
-            </div>
-
-            <div className="inline-flex items-center gap-1.5">
-              <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-                {t.community.title}
-              </h1>
-              <CheckCircle2 className="w-5 h-5 text-ocean-600 fill-ocean-100" />
-            </div>
-
-            <p className="text-xs sm:text-sm text-slate-600 max-w-md mt-2 leading-relaxed">
+        {/* Profile Card */}
+        <div className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-sm text-center space-y-4">
+          <div className="inline-flex w-16 h-16 rounded-2xl bg-black overflow-hidden items-center justify-center shadow-md border border-slate-200 mx-auto">
+            <img src="/logo-icon.jpg" alt="AllBotHub" className="w-full h-full object-cover" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-black text-slate-900">AllBotHub Official Community</h1>
+            <p className="text-sm text-slate-600 mt-1.5 max-w-md mx-auto leading-relaxed">
               {t.community.subtitle}
             </p>
-
-            {/* Trust Stats */}
-            <div className="grid grid-cols-3 gap-3 w-full max-w-md mt-6 pt-5 border-t border-slate-100">
-              <div className="flex flex-col items-center">
-                <Users className="w-4 h-4 text-ocean-600 mb-1" />
-                <span className="text-sm font-black text-slate-900">12,000+</span>
-                <span className="text-[11px] text-slate-500">{t.community.pill2}</span>
-              </div>
-              <div className="flex flex-col items-center border-x border-slate-100">
-                <Headphones className="w-4 h-4 text-emerald-600 mb-1" />
-                <span className="text-sm font-black text-slate-900">24/7</span>
-                <span className="text-[11px] text-slate-500">{t.community.pill1}</span>
-              </div>
-              <div className="flex flex-col items-center">
-                <ShieldCheck className="w-4 h-4 text-amber-600 mb-1" />
-                <span className="text-sm font-black text-slate-900">Official</span>
-                <span className="text-[11px] text-slate-500">{t.community.pill3}</span>
-              </div>
-            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-1 text-xs text-slate-600">
+            <span className="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-full">
+              <Headphones className="w-3.5 h-3.5 text-ocean-600" />
+              Hỗ trợ kỹ thuật MT4/MT5
+            </span>
+            <span className="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-full">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+              Kênh chính thức AllBotHub
+            </span>
           </div>
         </div>
 
-        {/* Bio Links List */}
-        <div className="space-y-3.5">
-          {links.map((item) => {
-            const theme = getPlatformTheme(item.platform);
-            return (
-              <a
-                key={item.id}
-                href={item.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={`group flex items-center justify-between gap-4 p-4 sm:p-5 bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 ${theme.borderHover}`}
-              >
-                <div className="flex items-center gap-4 min-w-0">
+        {/* Bio Links List (from PostgreSQL) */}
+        {loading ? (
+          <div className="py-12 flex justify-center">
+            <Loader2 className="w-7 h-7 text-ocean-600 animate-spin" />
+          </div>
+        ) : links.length === 0 ? (
+          <div className="bg-white rounded-3xl border border-slate-200 p-8 text-center space-y-2">
+            <Info className="w-8 h-8 text-slate-400 mx-auto" />
+            <p className="text-sm font-bold text-slate-800">
+              Các kênh cộng đồng chính thức đang được cập nhật.
+            </p>
+            <p className="text-xs text-slate-500">
+              Bạn có thể gửi yêu cầu tư vấn trực tiếp trên từng trang sản phẩm để đội ngũ AllBotHub
+              liên hệ hỗ trợ.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {links.map((item) => {
+              const theme = getPlatformTheme(item.platform);
+              return (
+                <a
+                  key={item.id}
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`group flex items-center gap-4 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm transition-all ${theme.borderHover}`}
+                >
                   <div
-                    className={`w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-md group-hover:scale-105 transition-transform ${theme.iconBg}`}
+                    className={`w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-md ${theme.iconBg}`}
                   >
                     <PlatformIcon platform={item.platform} />
                   </div>
-                  <div className="min-w-0">
+                  <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h2 className="text-sm sm:text-base font-extrabold text-slate-900 group-hover:text-ocean-700 transition-colors">
+                      <h2 className="text-sm sm:text-base font-black text-slate-900 group-hover:text-ocean-700 transition-colors">
                         {item.title}
                       </h2>
                       {item.badge && (
                         <span
-                          className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full border ${theme.badgeClass}`}
+                          className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${theme.badgeClass}`}
                         >
                           {item.badge}
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-slate-500 mt-1 line-clamp-2 leading-relaxed">
-                      {item.subtitle}
-                    </p>
+                    <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">{item.subtitle}</p>
                   </div>
-                </div>
-
-                <div className="flex-shrink-0 w-9 h-9 rounded-xl bg-slate-50 group-hover:bg-ocean-50 text-slate-400 group-hover:text-ocean-600 flex items-center justify-center transition-colors">
-                  <ExternalLink className="w-4 h-4" />
-                </div>
-              </a>
-            );
-          })}
-        </div>
-
-        {/* Bottom Note */}
-        <div className="text-center text-xs text-slate-400 pt-2">
-          <p>
-            ⚠️ Lưu ý: Chỉ tham gia các đường dẫn chính thức tại trang này để tránh nhóm giả mạo.
-          </p>
-        </div>
+                  <ExternalLink className="w-4 h-4 text-slate-400 group-hover:text-ocean-600 flex-shrink-0" />
+                </a>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

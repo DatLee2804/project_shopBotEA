@@ -54,11 +54,11 @@ const DEFAULT_THUMBS: Record<ProductType, string> = {
 
 const TEMPLATE_DESCRIPTIONS: Record<ProductType, string> = {
   BOT_EA:
-    '## Giới thiệu Sản phẩm Công ty\nHệ thống giao dịch tự động được phát triển bởi đội ngũ Quant OceanEA, tối ưu cho tài khoản ECN Raw Spread.\n\n## Tính năng nổi bật\n- Tự động vào/thoát lệnh kỷ luật có Stop Loss và Take Profit vật lý\n- Bộ lọc tin tức kinh tế & giãn Spread thông minh\n- Quản trị vốn tự động theo % Equity\n\n## Yêu cầu tài khoản\n- Vốn tối thiểu khuyến nghị: $500\n- Đòn bẩy tối thiểu 1:100, VPS Ping < 15ms',
+    '## Giới thiệu Sản phẩm Công ty\nHệ thống giao dịch tự động được phát triển bởi đội ngũ Quant AllBotHub, tối ưu cho tài khoản ECN Raw Spread.\n\n## Tính năng nổi bật\n- Tự động vào/thoát lệnh kỷ luật có Stop Loss và Take Profit vật lý\n- Bộ lọc tin tức kinh tế & giãn Spread thông minh\n- Quản trị vốn tự động theo % Equity\n\n## Yêu cầu tài khoản\n- Vốn tối thiểu khuyến nghị: $500\n- Đòn bẩy tối thiểu 1:100, VPS Ping < 15ms',
   INDICATOR:
-    '## Giới thiệu Chỉ báo Kỹ thuật\nChỉ báo phân tích dòng tiền chuyên sâu giúp nhận diện chính xác điểm đảo chiều và vùng thanh khoản.\n\n## Điểm mạnh cốt lõi\n- Cam kết 100% Non-Repaint sau khi đóng nến\n- Tích hợp cảnh báo Popup, Mobile Push MT4/MT5 và Telegram\n- Tối ưu hiệu năng nhẹ mượt trên nhiều biểu đồ cùng lúc',
+    '## Giới thiệu Chỉ báo Kỹ thuật\nChỉ báo phân tích dòng tiền chuyên sâu giúp nhận diện chính xác điểm đảo chiều và vùng thanh khoản.\n\n## Điểm mạnh cốt lõi\n- Tối ưu hiển thị tín hiệu rõ ràng sau khi đóng nến\n- Tích hợp cảnh báo Popup, Mobile Push MT4/MT5 và Telegram\n- Tối ưu hiệu năng nhẹ mượt trên nhiều biểu đồ cùng lúc',
   SIGNAL:
-    '## Giới thiệu Kênh Tín Hiệu Live\nTài khoản thực chiến của bàn giao dịch OceanEA với lịch sử tăng trưởng minh bạch và kiểm soát Drawdown nghiêm ngặt.\n\n## Quy tắc Copy & Quản trị rủi ro\n- Độ trễ sao chép lệnh < 80ms qua OceanEA Copier\n- Tự động quy đổi khối lượng Lot theo tỷ lệ vốn tài khoản người copy\n- Đặt Stop Loss cứng cho mọi lệnh, không gồng lỗ qua tuần',
+    '## Giới thiệu Kênh Tín Hiệu\nTài khoản giao dịch của đội ngũ AllBotHub với quy tắc quản lý rủi ro chặt chẽ.\n\n## Quy tắc Copy & Quản trị rủi ro\n- Tự động quy đổi khối lượng Lot theo tỷ lệ vốn tài khoản người copy\n- Đặt Stop Loss cứng cho mọi lệnh, không gồng lỗ qua tuần',
 };
 
 export function ProductFormBuilder({
@@ -90,6 +90,7 @@ export function ProductFormBuilder({
   const [thumbnailUrl, setThumbnailUrl] = useState(
     editingItem?.thumbnailUrl || DEFAULT_THUMBS[productType],
   );
+  const [verifyUrl, setVerifyUrl] = useState(editingItem?.verifyUrl || '');
   const [mainFileName, setMainFileName] = useState('');
   const [demoFileName, setDemoFileName] = useState('');
   const [mainFile, setMainFile] = useState<File | null>(null);
@@ -267,6 +268,7 @@ export function ProductFormBuilder({
         platform,
         version: version.trim() || (isSignal ? 'Live-v1.0' : '1.0.0'),
         thumbnailUrl: thumbnailUrl.trim() || DEFAULT_THUMBS[productType],
+        verifyUrl: verifyUrl.trim(),
       };
 
       if (isBot) {
@@ -774,6 +776,19 @@ export function ProductFormBuilder({
               placeholder="Nhập giới thiệu chi tiết, tính năng nổi bật (dùng ## cho tiêu đề mục và dấu - cho gạch đầu dòng)..."
               className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-ocean-600 leading-relaxed"
             />
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
+                Link kiểm chứng Myfxbook / MQL5 (tùy chọn, https)
+              </label>
+              <input
+                type="url"
+                value={verifyUrl}
+                onChange={(e) => setVerifyUrl(e.target.value)}
+                placeholder="https://www.myfxbook.com/... hoặc https://www.mql5.com/..."
+                className="w-full px-3.5 py-2 text-xs font-mono bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-ocean-600"
+              />
+            </div>
           </div>
 
           {/* SECTION 4: FILE CÀI ĐẶT */}

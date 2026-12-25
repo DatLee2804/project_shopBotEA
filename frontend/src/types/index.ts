@@ -64,6 +64,7 @@ export interface Bot {
   maxDrawdown: number;
   profitFactor: number;
   minDeposit?: number;
+  verifyUrl?: string | null;
   status: BotStatus;
   sellerId: string;
   seller?: {
@@ -93,6 +94,7 @@ export interface Indicator {
   isNonRepaint: boolean;
   hasAlert: boolean;
   timeframes: string;
+  verifyUrl?: string | null;
   status: IndicatorStatus;
   sellerId: string;
   seller?: {
@@ -128,6 +130,7 @@ export interface Signal {
   riskLevel: SignalRisk;
   brokerServer: string;
   minDeposit: number;
+  verifyUrl?: string | null;
   status: SignalStatus;
   sellerId: string;
   seller?: {
@@ -217,4 +220,40 @@ export interface AuthTokens {
   accessToken: string;
   refreshToken: string;
   user: User;
+}
+
+export type ProductPostType = 'GUIDE' | 'WHATS_NEW';
+
+export interface ProductPost {
+  id: string;
+  productType: ProductType;
+  botId?: string | null;
+  indicatorId?: string | null;
+  signalId?: string | null;
+  postType: ProductPostType;
+  title: string;
+  content: string;
+  version?: string | null;
+  authorId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type CommunityPlatform =
+  | 'TELEGRAM'
+  | 'ZALO'
+  | 'YOUTUBE'
+  | 'TIKTOK'
+  | 'FACEBOOK'
+  | 'OTHER';
+
+export interface CommunityLinkItem {
+  id: string;
+  platform: CommunityPlatform;
+  title: string;
+  subtitle: string;
+  url: string;
+  badge?: string | null;
+  isActive: boolean;
+  sortOrder: number;
 }

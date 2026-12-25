@@ -35,14 +35,9 @@ import {
   signalsApi,
   inquiriesApi,
   usersApi,
+  contentApi,
 } from '@/lib/api-client';
-import {
-  CommunityLink,
-  CommunityPlatform,
-  DEFAULT_COMMUNITY_LINKS,
-  loadCommunityLinks,
-  saveCommunityLinks,
-} from '@/lib/community-links';
+import { CommunityLinkItem, CommunityPlatform } from '@/types';
 import { useAuthStore } from '@/store/useAuthStore';
 import {
   LayoutDashboard,
@@ -139,8 +134,8 @@ export default function AdminDashboardPage() {
   );
   const [savingProfile, setSavingProfile] = useState(false);
 
-  // Community Bio Links Management State
-  const [communityLinks, setCommunityLinks] = useState<CommunityLink[]>(DEFAULT_COMMUNITY_LINKS);
+  // Community Bio Links Management State (lưu trên PostgreSQL)
+  const [communityLinks, setCommunityLinks] = useState<CommunityLinkItem[]>([]);
   const [newLinkPlatform, setNewLinkPlatform] = useState<CommunityPlatform>('TELEGRAM');
   const [newLinkTitle, setNewLinkTitle] = useState('');
   const [newLinkSubtitle, setNewLinkSubtitle] = useState('');
@@ -148,7 +143,14 @@ export default function AdminDashboardPage() {
   const [newLinkBadge, setNewLinkBadge] = useState('');
 
   useEffect(() => {
-    setCommunityLinks(loadCommunityLinks());
+    contentApi
+      .getAllCommunityLinksAdmin()
+      .then((res) => {
+        if (res.data.success && Array.isArray(res.data.data)) {
+          setCommunityLinks(res.data.data);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -1656,60 +1658,61 @@ export default function AdminDashboardPage() {
 
                 {/* Current Community Links */}
                 <div className="space-y-2.5">
-                  {communityLinks.map((link) => (
-                    <div
-                      key={link.id}
-                      className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                    >
-                      <div className="flex-1 min-w-0 space-y-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-slate-900 text-white">
-                            {link.platform}
-                          </span>
-                          <span className="text-xs font-bold text-slate-900">{link.title}</span>
-                          {link.badge && (
-                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-ocean-50 text-ocean-700">
-                              {link.badge}
-                            </span>
-                          )}
-                        </div>
-                        <input
-                          type="url"
-                          value={link.url}
-                          onChange={(e) => {
-                            const updated = communityLinks.map((item) =>
-                              item.id === link.id ? { ...item, url: e.target.value } : item,
-                            );
-                            setCommunityLinks(updated);
-                            saveCommunityLinks(updated);
-                          }}
-                          className="w-full px-2.5 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-ocean-600"
-                        />
-                      </div>
-
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="!text-rose-600 !border-rose-200 hover:!bg-rose-50 flex-shrink-0"
-                        onClick={() => {
-                          const updated = communityLinks.filter((item) => item.id !== link.id);
-                          setCommunityLinks(updated);
-                          saveCommunityLinks(updated);
-                          setToastMsg({ type: 'success', message: 'Đã xóa link cộng đồng!' });
-                        }}
+                  {communityLinks.length === 0 ? (
+                    <p className="text-xs text-slate-500">
+                      Chưa có kênh cộng đồng nào. Thêm link chính thức bên dưới để hiển thị trên /community.
+                    </p>
+                  ) : (
+                    communityLinks.map((link) => (
+                      <div
+                        key={link.id}
+                        className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        Xóa
-                      </Button>
-                    </div>
-                  ))}
+                        <div className="flex-1 min-w-0 space-y-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-slate-900 text-white">
+                              {link.platform}
+                            </span>
+                            <span className="text-xs font-bold text-slate-900">{link.title}</span>
+                            {link.badge && (
+                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-ocean-50 text-ocean-700">
+                                {link.badge}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs font-mono text-slate-600 truncate">{link.url}</p>
+                        </div>
+
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="!text-rose-600 !border-rose-200 hover:!bg-rose-50 flex-shrink-0"
+                          onClick={async () => {
+                            try {
+                              await contentApi.deleteCommunityLink(link.id);
+                              setCommunityLinks((prev) => prev.filter((item) => item.id !== link.id));
+                              setToastMsg({ type: 'success', message: 'Đã xóa link cộng đồng!' });
+                            } catch (err: any) {
+                              setToastMsg({
+                                type: 'error',
+                                message: err?.response?.data?.message || 'Không thể xóa link cộng đồng.',
+                              });
+                            }
+                          }}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Xóa
+                        </Button>
+                      </div>
+                    ))
+                  )}
                 </div>
 
                 {/* Add New Community Link */}
                 <div className="p-4 rounded-2xl bg-ocean-50/50 border border-ocean-200/80 space-y-3">
                   <p className="text-xs font-black uppercase text-ocean-900">
-                    + Thêm kênh Cộng đồng mới
+                    + Thêm kênh Cộng đồng mới (lưu trên Database)
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <select
@@ -1734,7 +1737,7 @@ export default function AdminDashboardPage() {
                       type="text"
                       value={newLinkBadge}
                       onChange={(e) => setNewLinkBadge(e.target.value)}
-                      placeholder="Nhãn nhỏ (VD: VIP / 24/7)"
+                      placeholder="Nhãn nhỏ (VD: Official)"
                       className="px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl"
                     />
                   </div>
@@ -1758,30 +1761,32 @@ export default function AdminDashboardPage() {
                     type="button"
                     variant="primary"
                     size="sm"
-                    onClick={() => {
+                    onClick={async () => {
                       if (!newLinkTitle.trim() || !newLinkUrl.trim()) {
                         setToastMsg({ type: 'error', message: 'Vui lòng nhập Tên kênh và Đường dẫn URL!' });
                         return;
                       }
-                      const next: CommunityLink[] = [
-                        ...communityLinks,
-                        {
-                          id: 'comm-' + Date.now(),
+                      try {
+                        const res = await contentApi.createCommunityLink({
                           platform: newLinkPlatform,
                           title: newLinkTitle.trim(),
-                          subtitle: newLinkSubtitle.trim() || 'Kênh hỗ trợ chính thức của OceanEA',
+                          subtitle: newLinkSubtitle.trim() || 'Kênh hỗ trợ chính thức của AllBotHub',
                           url: newLinkUrl.trim(),
                           badge: newLinkBadge.trim() || undefined,
                           isActive: true,
-                        },
-                      ];
-                      setCommunityLinks(next);
-                      saveCommunityLinks(next);
-                      setNewLinkTitle('');
-                      setNewLinkSubtitle('');
-                      setNewLinkUrl('');
-                      setNewLinkBadge('');
-                      setToastMsg({ type: 'success', message: 'Đã thêm link Cộng đồng mới thành công!' });
+                        });
+                        if (res.data.success && res.data.data) {
+                          setCommunityLinks((prev) => [...prev, res.data.data]);
+                          setNewLinkTitle('');
+                          setNewLinkSubtitle('');
+                          setNewLinkUrl('');
+                          setNewLinkBadge('');
+                          setToastMsg({ type: 'success', message: 'Đã thêm link Cộng đồng vào Database!' });
+                        }
+                      } catch (err: any) {
+                        const msg = err?.response?.data?.message || 'Không thể lưu link cộng đồng (URL phải là https).';
+                        setToastMsg({ type: 'error', message: Array.isArray(msg) ? msg.join(', ') : msg });
+                      }
                     }}
                   >
                     <Plus className="w-3.5 h-3.5" />

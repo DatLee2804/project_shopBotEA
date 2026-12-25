@@ -2,11 +2,32 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Compass, ShieldCheck, Heart } from 'lucide-react';
+import { ShieldCheck, Heart } from 'lucide-react';
 import { useLanguage } from './LanguageProvider';
 
 export function Footer() {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
+
+  const legalLabels = {
+    vps:
+      locale === 'en'
+        ? 'VPS & MT4/MT5 Setup Guide'
+        : locale === 'zh'
+          ? 'VPS 与 MT4/MT5 安装指南'
+          : 'Hướng dẫn cài VPS & MT4/MT5',
+    terms:
+      locale === 'en'
+        ? 'Terms of Service'
+        : locale === 'zh'
+          ? '服务条款'
+          : 'Điều khoản dịch vụ',
+    refund:
+      locale === 'en'
+        ? 'Refund Policy'
+        : locale === 'zh'
+          ? '退款政策'
+          : 'Chính sách hoàn tiền',
+  };
 
   return (
     <footer className="bg-ocean-900 text-slate-300 py-12 border-t border-ocean-700/40">
@@ -63,10 +84,21 @@ export function Footer() {
           <div>
             <h4 className="text-white font-semibold text-sm mb-3">{t.footer.techSupport}</h4>
             <ul className="space-y-2 text-xs text-slate-400">
-              <li>{t.footer.support1}</li>
-              <li>{t.footer.support2}</li>
-              <li>{t.footer.support3}</li>
-              <li>{t.footer.support4}</li>
+              <li>
+                <Link href="/vps-guide" className="hover:text-white transition-colors">
+                  {legalLabels.vps}
+                </Link>
+              </li>
+              <li>
+                <Link href="/terms" className="hover:text-white transition-colors">
+                  {legalLabels.terms}
+                </Link>
+              </li>
+              <li>
+                <Link href="/refund-policy" className="hover:text-white transition-colors">
+                  {legalLabels.refund}
+                </Link>
+              </li>
             </ul>
           </div>
         </div>
@@ -74,7 +106,8 @@ export function Footer() {
         <div className="pt-8 border-t border-ocean-700/60 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-4">
           <p>{t.footer.copyright}</p>
           <p className="flex items-center gap-1">
-            {t.footer.builtWith} <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500" /> {t.footer.forTraders}
+            {t.footer.builtWith} <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500" />{' '}
+            {t.footer.forTraders}
           </p>
         </div>
       </div>

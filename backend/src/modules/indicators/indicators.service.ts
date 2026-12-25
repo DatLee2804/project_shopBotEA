@@ -1,5 +1,6 @@
 import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { normalizeVerifyUrl } from '../../common/verify-url.util';
 import { StorageService } from '../storage/storage.service';
 import {
   ConfirmUploadDto,
@@ -182,6 +183,7 @@ export class IndicatorsService {
         isNonRepaint: dto.isNonRepaint ?? true,
         hasAlert: dto.hasAlert ?? true,
         timeframes: dto.timeframes || 'M5, M15, H1, H4',
+        verifyUrl: normalizeVerifyUrl(dto.verifyUrl),
         status: 'APPROVED',
         sellerId,
       },
@@ -324,6 +326,9 @@ export class IndicatorsService {
         ...(dto.isNonRepaint !== undefined && { isNonRepaint: dto.isNonRepaint }),
         ...(dto.hasAlert !== undefined && { hasAlert: dto.hasAlert }),
         ...(dto.timeframes !== undefined && { timeframes: dto.timeframes }),
+        ...(dto.verifyUrl !== undefined && {
+          verifyUrl: normalizeVerifyUrl(dto.verifyUrl),
+        }),
         ...(dto.status !== undefined && { status: dto.status }),
       },
     });

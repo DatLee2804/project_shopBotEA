@@ -1,5 +1,6 @@
 import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { normalizeVerifyUrl } from '../../common/verify-url.util';
 import { StorageService } from '../storage/storage.service';
 import {
   ConfirmUploadDto,
@@ -179,13 +180,14 @@ export class BotsService {
         price: dto.price || 0,
         platform: dto.platform || 'MT5',
         version: dto.version || '1.0.0',
-        fileKey: dto.fileKey || `bots/${slug}/main.ex5`,
+        fileKey: dto.fileKey ?? '',
         demoFileKey: dto.demoFileKey,
         thumbnailUrl: dto.thumbnailUrl,
         winRate: dto.winRate || 0,
         maxDrawdown: dto.maxDrawdown || 0,
         profitFactor: dto.profitFactor || 0,
         minDeposit: dto.minDeposit ?? 500,
+        verifyUrl: normalizeVerifyUrl(dto.verifyUrl),
         sellerId,
       },
     });
@@ -318,6 +320,9 @@ export class BotsService {
         ...(dto.maxDrawdown !== undefined && { maxDrawdown: dto.maxDrawdown }),
         ...(dto.profitFactor !== undefined && { profitFactor: dto.profitFactor }),
         ...(dto.minDeposit !== undefined && { minDeposit: dto.minDeposit }),
+        ...(dto.verifyUrl !== undefined && {
+          verifyUrl: normalizeVerifyUrl(dto.verifyUrl),
+        }),
         ...(dto.status !== undefined && { status: dto.status }),
       },
     });

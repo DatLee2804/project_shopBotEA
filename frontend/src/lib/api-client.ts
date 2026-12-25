@@ -14,6 +14,11 @@ import {
   User,
   ContactInquiry,
   InquiryStatus,
+  Review,
+  ProductPost,
+  ProductPostType,
+  CommunityLinkItem,
+  CommunityPlatform,
 } from '@/types';
 import { useAuthStore } from '@/store/useAuthStore';
 import { getApiBaseUrl } from '@/lib/api-url';
@@ -330,4 +335,94 @@ export const usersApi = {
 
   delete: (id: string) =>
     apiClient.delete<ApiResponse<{ id: string; message: string }>>(`/users/${id}`),
+};
+
+export const reviewsApi = {
+  getByProduct: (productType: ProductType, productId: string) =>
+    apiClient.get<
+      ApiResponse<{
+        reviews: Review[];
+        averageRating: number | null;
+        totalCount: number;
+      }>
+    >(`/reviews/${productType}/${productId}`),
+
+  getMyEligibility: (productType: ProductType, productId: string) =>
+    apiClient.get<
+      ApiResponse<{
+        canReview: boolean;
+        reason: 'OK' | 'NO_LICENSE';
+        myReview: Review | null;
+      }>
+    >(`/reviews/${productType}/${productId}/me`),
+
+  upsert: (
+    productType: ProductType,
+    productId: string,
+    body: { rating: number; comment: string },
+  ) =>
+    apiClient.put<ApiResponse<Review>>(
+      `/reviews/${productType}/${productId}`,
+      body,
+    ),
+};
+
+export const contentApi = {
+  getPosts: (
+    productType: ProductType,
+    productId: string,
+    postType?: ProductPostType,
+  ) =>
+    apiClient.get<ApiResponse<ProductPost[]>>(
+      `/content/posts/${productType}/${productId}`,
+      { params: postType ? { postType } : undefined },
+    ),
+
+  createPost: (body: {
+    productType: ProductType;
+    productId: string;
+    postType: ProductPostType;
+    title: string;
+    content: string;
+    version?: string;
+  }) => apiClient.post<ApiResponse<ProductPost>>('/content/posts', body),
+
+  deletePost: (id: string) =>
+    apiClient.delete<ApiResponse<{ id: string }>>(`/content/posts/${id}`),
+
+  getCommunityLinks: () =>
+    apiClient.get<ApiResponse<CommunityLinkItem[]>>('/content/community'),
+
+  getAllCommunityLinksAdmin: () =>
+    apiClient.get<ApiResponse<CommunityLinkItem[]>>('/content/community/admin'),
+
+  createCommunityLink: (body: {
+    platform: CommunityPlatform;
+    title: string;
+    subtitle: string;
+    url: string;
+    badge?: string;
+    isActive?: boolean;
+    sortOrder?: number;
+  }) => apiClient.post<ApiResponse<CommunityLinkItem>>('/content/community', body),
+
+  updateCommunityLink: (
+    id: string,
+    body: Partial<{
+      platform: CommunityPlatform;
+      title: string;
+      subtitle: string;
+      url: string;
+      badge?: string;
+      isActive: boolean;
+      sortOrder: number;
+    }>,
+  ) =>
+    apiClient.patch<ApiResponse<CommunityLinkItem>>(
+      `/content/community/${id}`,
+      body,
+    ),
+
+  deleteCommunityLink: (id: string) =>
+    apiClient.delete<ApiResponse<{ id: string }>>(`/content/community/${id}`),
 };

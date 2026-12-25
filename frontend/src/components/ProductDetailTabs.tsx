@@ -1,20 +1,24 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { Bot, Indicator, Signal, ProductType, Review } from '@/types';
+import {
+  Bot,
+  Indicator,
+  Signal,
+  ProductType,
+  Review,
+  ProductPost,
+} from '@/types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Modal } from '@/components/ui/Modal';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import {
-  fallbackBots,
-  fallbackIndicators,
-  fallbackSignals,
   INDICATOR_CATEGORY_LABELS,
   SIGNAL_CATEGORY_LABELS,
   SIGNAL_RISK_LABELS,
 } from '@/lib/fallback-data';
+import { contentApi, reviewsApi } from '@/lib/api-client';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useLanguage } from '@/components/LanguageProvider';
 import {
@@ -23,27 +27,17 @@ import {
   TrendingUp,
   AlertTriangle,
   Activity,
-  Layers,
   CheckCircle2,
-  BellRing,
-  FileCode,
-  Download,
-  CornerDownRight,
   Send,
-  Sparkles,
   ExternalLink,
-  Image as ImageIcon,
-  FolderOpen,
   Info,
   Radio,
-  Users,
   Server,
   BookOpen,
-  Paperclip,
-  Upload,
-  X,
+  Sparkles,
   Lock,
   Trash2,
+  Loader2,
 } from 'lucide-react';
 
 export type DetailTabKey = 'OVERVIEW' | 'REVIEWS' | 'GUIDES' | 'WHATS_NEW';
@@ -56,55 +50,8 @@ interface ProductDetailTabsProps {
   onToast: (msg: { type: 'success' | 'error'; message: string }) => void;
 }
 
-interface RichReviewItem {
-  id: string;
-  author: string;
-  date: string;
-  rating: number;
-  comment: string;
-  developerReply?: {
-    date: string;
-    content: string;
-  };
-}
-
-interface GuideAttachmentItem {
-  name: string;
-  size: string;
-  presetContent?: string;
-  dataUrl?: string;
-  mimeType?: string;
-}
-
-interface GuidePostItem {
-  id: string;
-  number: number;
-  author: string;
-  isDeveloper?: boolean;
-  isCustom?: boolean;
-  date: string;
-  title: string;
-  content: string;
-  attachments?: GuideAttachmentItem[];
-  images?: Array<{ name: string; url: string }>;
-  chartPreviewUrl?: string;
-}
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
-
-interface ChangelogItem {
-  version: string;
-  date: string;
-  highlights: string[];
-  codeNote?: string;
-}
-
-function renderFormattedDescription(raw: string, productType: ProductType) {
-  const blocks = raw
+function renderSafeFormattedDescription(raw: string, productType: ProductType) {
+  const blocks = (raw || '')
     .split('\n\n')
     .map((b) => b.trim())
     .filter(Boolean);
@@ -119,14 +66,21 @@ function renderFormattedDescription(raw: string, productType: ProductType) {
   return (
     <div className="space-y-5">
       {blocks.map((block, idx) => {
-        const lines = block.split('\n').map((l) => l.trim()).filter(Boolean);
+        const lines = block
+          .split('\n')
+          .map((l) => l.trim())
+          .filter(Boolean);
         const firstLine = lines[0] || '';
         const isHeading = firstLine.startsWith('##');
         const headingText = isHeading ? firstLine.replace(/^#+\s*/, '') : null;
         const bodyLines = isHeading ? lines.slice(1) : lines;
 
-        const bulletLines = bodyLines.filter((l) => l.startsWith('- ') || l.startsWith('• '));
-        const paragraphLines = bodyLines.filter((l) => !l.startsWith('- ') && !l.startsWith('• '));
+        const bulletLines = bodyLines.filter(
+          (l) => l.startsWith('- ') || l.startsWith('• '),
+        );
+        const paragraphLines = bodyLines.filter(
+          (l) => !l.startsWith('- ') && !l.startsWith('• '),
+        );
 
         return (
           <div key={idx} className="space-y-2.5">
@@ -136,7 +90,7 @@ function renderFormattedDescription(raw: string, productType: ProductType) {
               </h3>
             )}
             {paragraphLines.map((p, pIdx) => (
-              <p key={pIdx} className="text-sm text-slate-700 leading-relaxed">
+              <p key={pIdx} className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
                 {p}
               </p>
             ))}
@@ -165,1821 +119,724 @@ export function ProductDetailTabs({
   onToast,
 }: ProductDetailTabsProps) {
   const { user, isAuthenticated } = useAuthStore();
-  const { t } = useLanguage();
-  const isIndicator = productType === 'INDICATOR';
-  const isSignal = productType === 'SIGNAL';
-  const activeEntity = isSignal ? signal : isIndicator ? indicator : bot;
+  const { t, locale } = useLanguage();
+  const isAdmin = user?.role === 'ADMIN';
 
-  const title = activeEntity?.title || '';
-  const slug = activeEntity?.slug || '';
-  const shortDesc = activeEntity?.shortDesc || '';
-  const description = activeEntity?.description || '';
-  const platform = activeEntity?.platform || 'MT5';
-  const version = activeEntity?.version || '1.0.0';
-  const thumbnailUrl = activeEntity?.thumbnailUrl;
-  const updatedAt = activeEntity?.updatedAt || new Date().toISOString();
-  const baseReviews: Review[] = activeEntity?.reviews || [];
+  const product = productType === 'BOT_EA' ? bot : productType === 'INDICATOR' ? indicator : signal;
+  const productId = product?.id || '';
+  const verifyUrl = product?.verifyUrl?.trim() || null;
 
   const [activeTab, setActiveTab] = useState<DetailTabKey>('OVERVIEW');
-  const [reviewSort, setReviewSort] = useState<'newest' | 'highest'>('newest');
-  const [previewImageModal, setPreviewImageModal] = useState<{ title: string; url: string } | null>(
-    null,
-  );
 
-  // Initial rich reviews (merging product reviews + realistic MQL5-style verified reviews with developer replies)
-  const initialReviews: RichReviewItem[] = [
-    ...baseReviews.map((r) => ({
-      id: r.id,
-      author: r.user?.fullName || 'Khách hàng xác thực',
-      date: formatDate(r.createdAt),
-      rating: r.rating,
-      comment: r.comment,
-      developerReply: {
-        date: formatDate(updatedAt),
-        content: `Cảm ơn bạn đã tin tưởng sử dụng ${title}! Đội ngũ kỹ thuật AllBotHub luôn theo dõi sát sao hiệu suất thực tế và cập nhật bộ tham số tối ưu miễn phí cho khách hàng.`,
-      },
-    })),
-    {
-      id: 'rev-extra-1',
-      author: 'Hoàng Minh Quân',
-      date: '10/11/2026',
-      rating: 5,
-      comment: isIndicator
-        ? 'Chỉ báo hoạt động cực kỳ mượt trên tài khoản Exness Raw Spread, tín hiệu đóng nến rõ ràng không hề bị vẽ lại (Non-Repaint). Cảnh báo bắn về điện thoại gần như tức thì!'
-        : 'Đã chạy live hơn 3 tuần trên VPS Singapore, lệnh vào rất kỷ luật có SL/TP rõ ràng, không nhồi lệnh nguy hiểm. Rất đáng tiền so với các bot trôi nổi ngoài thị trường.',
-      developerReply: {
-        date: '10/11/2026',
-        content:
-          'Cảm ơn phản hồi tuyệt vời của anh Quân! Anh nhớ tải thêm bộ file cấu hình Low-Risk ở mục Hướng dẫn bên cạnh để tối ưu cho các ngày có tin CPI/FOMC nhé.',
-      },
-    },
-    {
-      id: 'rev-extra-2',
-      author: 'David Nguyen (Prop Trader)',
-      date: '03/11/2026',
-      rating: 5,
-      comment: isIndicator
-        ? 'Giao diện trực quan, dễ kết hợp quản lý vốn. Đội ngũ support hỗ trợ kích hoạt License Key rất nhanh.'
-        : 'Kiểm soát sụt giảm tài khoản (Drawdown) rất chuẩn để thi quỹ FTMO. Mình thích nhất là cơ chế tự ngắt khi spread giãn cao đầu phiên Á.',
-      developerReply: {
-        date: '04/11/2026',
-        content:
-          'Chúc mừng anh vượt vòng quỹ thuận lợi! Nếu cần tài liệu tối ưu cho tài khoản kích thước lớn hơn, anh xem thêm ở tab Hướng dẫn hoặc liên hệ trực tiếp đội ngũ hỗ trợ nhé.',
-      },
-    },
-  ];
+  // Real Reviews State (D1)
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [averageRating, setAverageRating] = useState<number | null>(null);
+  const [reviewCount, setReviewCount] = useState<number>(0);
+  const [loadingReviews, setLoadingReviews] = useState<boolean>(true);
+  const [canReview, setCanReview] = useState<boolean>(false);
+  const [reviewRating, setReviewRating] = useState<number>(5);
+  const [reviewComment, setReviewComment] = useState<string>('');
+  const [submittingReview, setSubmittingReview] = useState<boolean>(false);
 
-  const [reviewsList, setReviewsList] = useState<RichReviewItem[]>(initialReviews);
-  const [showReviewForm, setShowReviewForm] = useState(false);
-  const [showLoginPromptInReview, setShowLoginPromptInReview] = useState(false);
-  const [newRating, setNewRating] = useState(5);
-  const [newReviewText, setNewReviewText] = useState('');
+  // Real Posts State (D2: Guides & What's new from PostgreSQL)
+  const [guidePosts, setGuidePosts] = useState<ProductPost[]>([]);
+  const [changelogPosts, setChangelogPosts] = useState<ProductPost[]>([]);
+  const [loadingPosts, setLoadingPosts] = useState<boolean>(true);
 
-  // Initial Official Guides & .set Presets (Admin-managed)
-  const safePrefix = slug.split('-').slice(0, 2).join('_') || 'shopbotaz';
-  const initialGuides: GuidePostItem[] = [
-    {
-      id: 'guide-1',
-      number: 1,
-      author: 'AllBotHub Official Team',
-      isDeveloper: true,
-      date: '15/09/2026 09:00',
-      title: `HƯỚNG DẪN CÀI ĐẶT & KÍCH HOẠT BẢN QUYỀN ${title.toUpperCase()}`,
-      content: isSignal
-        ? `1. Tải bộ EA Signal Copier của AllBotHub và chép vào thư mục MQL4/Experts hoặc MQL5/Experts.\n2. Mở Tools -> Options -> Expert Advisors -> bật Algo Trading và thêm URL xác thực của AllBotHub.\n3. Kéo Copier vào 1 biểu đồ bất kỳ, nhập mã SIG-XXXX-XXXX-XXXX vào ô SignalLicenseKey để tự động đồng bộ lệnh từ tài khoản Master (${signal?.brokerServer || 'Live Server'}).`
-        : isIndicator
-          ? `1. Tải file thực thi và chép vào thư mục MQL4/Indicators hoặc MQL5/Indicators.\n2. Mở Tools -> Options -> Expert Advisors -> tích chọn "Allow WebRequest for listed URL" và thêm địa chỉ API xác thực của AllBotHub.\n3. Kéo chỉ báo vào biểu đồ, nhập mã IND-XXXX-XXXX-XXXX vào ô LicenseKey.`
-          : `1. Tải file thực thi và chép vào thư mục MQL4/Experts hoặc MQL5/Experts.\n2. Mở Tools -> Options -> Expert Advisors -> bật Algo Trading và thêm URL xác thực License vào danh sách WebRequest.\n3. Khuyến nghị chạy trên VPS có độ trễ < 15ms tới máy chủ sàn ECN/Raw Spread.`,
-    },
-    {
-      id: 'guide-2',
-      number: 2,
-      author: 'AllBotHub Official Team',
-      isDeveloper: true,
-      date: '22/10/2026 14:30',
-      title: 'Bộ file cấu hình chuẩn (.set) tối ưu sẵn theo từng mức khẩu vị rủi ro',
-      content:
-        'Đội ngũ kỹ sư Quant gửi kèm các file Preset (.set) đã kiểm thử kỹ lưỡng. Khách hàng chỉ cần bấm nút Load trong cửa sổ Inputs của MetaTrader để nạp cấu hình:',
-      attachments: [
-        {
-          name: `${safePrefix}_conservative_lowrisk.set`,
-          size: '2.2 KB',
-          presetContent: `; AllBotHub Official Preset - Low Risk\nLicenseKey=YOUR_LICENSE_KEY\nRiskPercent=0.5\nMaxSpreadPips=2.0\nEnableNewsFilter=true\n`,
-        },
-        {
-          name: `${safePrefix}_standard_recommended.set`,
-          size: '2.4 KB',
-          presetContent: `; AllBotHub Official Preset - Standard Recommended\nLicenseKey=YOUR_LICENSE_KEY\nRiskPercent=1.0\nMaxSpreadPips=2.5\nEnableNewsFilter=true\n`,
-        },
-        {
-          name: `${safePrefix}_propfirm_ftmo_passer.set`,
-          size: '2.6 KB',
-          presetContent: `; AllBotHub Official Preset - PropFirm FTMO Mode\nLicenseKey=YOUR_LICENSE_KEY\nRiskPercent=0.35\nMaxDailyDrawdownPercent=2.0\nCloseBeforeWeekend=true\n`,
-        },
-      ],
-    },
-    {
-      id: 'guide-3',
-      number: 3,
-      author: 'AllBotHub Official Team',
-      isDeveloper: true,
-      date: '05/11/2026 10:15',
-      title: 'Hướng dẫn đọc biểu đồ & quản lý vốn khi vận hành thực chiến',
-      content:
-        'Hệ thống vận hành ổn định qua các phiên giao dịch lớn khi tuân thủ mức Risk 0.5% - 1.0%/lệnh và bật bộ lọc tin tức tự động trên tài khoản ECN.',
-      chartPreviewUrl:
-        thumbnailUrl ||
-        'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=900&q=80',
-    },
-  ];
+  // Admin Post Form
+  const [postTitle, setPostTitle] = useState('');
+  const [postVersion, setPostVersion] = useState('');
+  const [postContent, setPostContent] = useState('');
+  const [savingPost, setSavingPost] = useState(false);
 
-  const [guidesList, setGuidesList] = useState<GuidePostItem[]>(initialGuides);
-  const [newGuideTitle, setNewGuideTitle] = useState('');
-  const [newGuideContent, setNewGuideContent] = useState('');
-  const [newGuideImages, setNewGuideImages] = useState<Array<{ name: string; url: string }>>([]);
-  const [newGuideFiles, setNewGuideFiles] = useState<GuideAttachmentItem[]>([]);
-  const imageInputRef = useRef<HTMLInputElement | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-
-  // Admin-published custom posts for Tab 4: What's new
-  const [whatsNewPosts, setWhatsNewPosts] = useState<GuidePostItem[]>([]);
-  const [newUpdateTitle, setNewUpdateTitle] = useState('');
-  const [newUpdateContent, setNewUpdateContent] = useState('');
-  const [newUpdateImages, setNewUpdateImages] = useState<Array<{ name: string; url: string }>>([]);
-  const [newUpdateFiles, setNewUpdateFiles] = useState<GuideAttachmentItem[]>([]);
-  const updateImageInputRef = useRef<HTMLInputElement | null>(null);
-  const updateFileInputRef = useRef<HTMLInputElement | null>(null);
-
-  const isAdmin = isAuthenticated && user?.role === 'ADMIN';
-
-  // Load persisted custom guides, reviews & what's new updates from localStorage per product
-  useEffect(() => {
-    if (typeof window === 'undefined' || !slug) return;
+  const loadReviews = useCallback(async () => {
+    if (!productId) return;
+    setLoadingReviews(true);
     try {
-      const savedGuidesRaw = localStorage.getItem(`shopbotaz_guides_${slug}`);
-      if (savedGuidesRaw) {
-        const savedGuides = JSON.parse(savedGuidesRaw) as GuidePostItem[];
-        if (Array.isArray(savedGuides) && savedGuides.length > 0) {
-          setGuidesList([
-            ...initialGuides,
-            ...savedGuides.map((g, idx) => ({ ...g, number: initialGuides.length + idx + 1 })),
-          ]);
-        }
+      const res = await reviewsApi.getByProduct(productType, productId);
+      if (res.data.success && res.data.data) {
+        setReviews(res.data.data.reviews || []);
+        setAverageRating(res.data.data.averageRating);
+        setReviewCount(res.data.data.totalCount || 0);
       }
-      const savedReviewsRaw = localStorage.getItem(`shopbotaz_reviews_${slug}`);
-      if (savedReviewsRaw) {
-        const savedReviews = JSON.parse(savedReviewsRaw) as RichReviewItem[];
-        if (Array.isArray(savedReviews) && savedReviews.length > 0) {
-          setReviewsList([...savedReviews, ...initialReviews]);
-        }
-      }
-      const savedWhatsNewRaw = localStorage.getItem(`shopbotaz_whatsnew_${slug}`);
-      if (savedWhatsNewRaw) {
-        const savedUpdates = JSON.parse(savedWhatsNewRaw) as GuidePostItem[];
-        if (Array.isArray(savedUpdates) && savedUpdates.length > 0) {
-          setWhatsNewPosts(savedUpdates);
+    } catch {
+      setReviews([]);
+      setAverageRating(null);
+      setReviewCount(0);
+    } finally {
+      setLoadingReviews(false);
+    }
+  }, [productId, productType]);
+
+  const loadReviewEligibility = useCallback(async () => {
+    if (!productId || !isAuthenticated) {
+      setCanReview(false);
+      return;
+    }
+    try {
+      const res = await reviewsApi.getMyEligibility(productType, productId);
+      if (res.data.success && res.data.data) {
+        setCanReview(res.data.data.canReview);
+        if (res.data.data.myReview) {
+          setReviewRating(res.data.data.myReview.rating);
+          setReviewComment(res.data.data.myReview.comment);
         }
       }
     } catch {
-      // Ignore storage parse error
+      setCanReview(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slug]);
+  }, [isAuthenticated, productId, productType]);
 
-  // Changelog items for Tab 4: What's new (MQL5 style)
-  const changelogItems: ChangelogItem[] = [
-    {
-      version,
-      date: '2026.11.01',
-      highlights: isIndicator
-        ? [
-            'Tối ưu hóa tốc độ quét đa khung thời gian (giảm 40% mức tiêu thụ CPU khi mở hơn 10 biểu đồ cùng lúc).',
-            'Bổ sung bộ lọc nhiễu biến động phiên Á giúp tín hiệu đầu phiên Âu - Mỹ có độ chính xác cao hơn.',
-            'Thêm tùy chọn gửi ảnh chụp màn hình biểu đồ kèm cảnh báo qua Bot Telegram cá nhân.',
-            'Cập nhật bảng Dashboard mini thu gọn được trên màn hình Laptop độ phân giải nhỏ.',
-          ]
-        : [
-            'Khắc phục triệt để sai số làm tròn khối lượng Lot trên các sàn có Balance Step đặc biệt (Cent / Micro / Raw ECN).',
-            'Bổ sung chế độ "Prop Firm Strict Protection": tự động đóng toàn bộ lệnh và ngưng giao dịch trong ngày khi chạm ngưỡng bảo vệ Drawdown ngày.',
-            'Nâng cấp bộ lọc giãn Spread động theo phiên giao dịch giúp tránh vào lệnh lúc giao phiên.',
-            'Hiển thị trực tiếp khối lượng dự kiến của lệnh kế tiếp ngay trên bảng điều khiển góc biểu đồ.',
-          ],
-      codeNote: isIndicator
-        ? `EnableTelegramPush = true\nSignalConfirmationBars = 1\nShowDashboardPanel = true`
-        : `StrictPropFirmMode = true\nMaxDailyLossPercent = 2.0\nMaxSpreadFilterPips = 2.2`,
-    },
-    {
-      version: '1.8.0',
-      date: '2026.10.12',
-      highlights: [
-        'Tự động đồng bộ hóa múi giờ máy chủ Broker (Auto GMT Offset) không cần chỉnh tay.',
-        'Cải thiện cơ chế kết nối xác thực WebRequest dự phòng giúp hoạt động mượt khi mạng VPS chập chờn.',
-        'Tinh chỉnh giao diện hiển thị thông số trực quan chuẩn DPI màn hình 2K/4K.',
-      ],
-    },
-    {
-      version: '1.4.0',
-      date: '2026.08.25',
-      highlights: [
-        'Bổ sung tính năng tạm dừng hoạt động trước giờ đóng cửa ngày Thứ Sáu để tránh rủi ro Gap đầu tuần.',
-        'Tối ưu bộ nhớ đệm lịch sử nến và sửa các lỗi hiển thị nhỏ từ phiên bản đầu tiên.',
-      ],
-    },
-  ];
-
-  // Screenshot gallery items for Overview (like Image 4)
-  const galleryItems = [
-    {
-      title: isIndicator ? 'Giao diện Tín hiệu Thực tế trên Chart' : 'Đường cong Tăng trưởng Vốn (Equity Curve)',
-      subtitle: isIndicator ? 'Tín hiệu Non-Repaint rõ nét' : 'Kiểm thử dữ liệu Tick Data 99.9%',
-      url:
-        thumbnailUrl ||
-        'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=800&q=80',
-    },
-    {
-      title: isIndicator ? 'Cấu trúc Vùng Thanh khoản & Đa khung' : 'Báo cáo Thống kê Lợi nhuận & Drawdown',
-      subtitle: 'Hiệu suất ổn định qua nhiều chu kỳ',
-      url: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=800&q=80',
-    },
-    {
-      title: 'Bảng Điều khiển Trực quan trên MT4/MT5',
-      subtitle: 'Hiển thị trạng thái License & Thông số',
-      url: 'https://images.unsplash.com/photo-1642790106117-e829e14a795f?auto=format&fit=crop&w=800&q=80',
-    },
-    {
-      title: 'Thiết lập Tham số Đầu vào (Inputs)',
-      subtitle: 'Kèm sẵn file Preset .set chuẩn',
-      url: 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=800&q=80',
-    },
-  ];
-
-  const avgRating = (
-    reviewsList.reduce((acc, item) => acc + item.rating, 0) / Math.max(1, reviewsList.length)
-  ).toFixed(2);
-
-  const sortedReviews = [...reviewsList].sort((a, b) =>
-    reviewSort === 'highest' ? b.rating - a.rating : 0,
-  );
-
-  const handleDownloadAttachment = (file: GuideAttachmentItem) => {
-    if (file.dataUrl) {
-      const a = document.createElement('a');
-      a.href = file.dataUrl;
-      a.download = file.name;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      onToast({ type: 'success', message: `Đã tải xuống tệp ${file.name}` });
-      return;
+  const loadPosts = useCallback(async () => {
+    if (!productId) return;
+    setLoadingPosts(true);
+    try {
+      const res = await contentApi.getPosts(productType, productId);
+      if (res.data.success && Array.isArray(res.data.data)) {
+        setGuidePosts(res.data.data.filter((p) => p.postType === 'GUIDE'));
+        setChangelogPosts(res.data.data.filter((p) => p.postType === 'WHATS_NEW'));
+      }
+    } catch {
+      setGuidePosts([]);
+      setChangelogPosts([]);
+    } finally {
+      setLoadingPosts(false);
     }
+  }, [productId, productType]);
 
-    const blob = new Blob([file.presetContent || ''], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = file.name;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    onToast({ type: 'success', message: `Đã tải xuống file cấu hình ${file.name}` });
-  };
+  useEffect(() => {
+    loadReviews();
+    loadPosts();
+  }, [loadReviews, loadPosts]);
 
-  const handleImageFilesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    if (files.length === 0) return;
+  useEffect(() => {
+    loadReviewEligibility();
+  }, [loadReviewEligibility]);
 
-    files.forEach((file) => {
-      if (!file.type.startsWith('image/')) {
-        onToast({ type: 'error', message: `Tệp ${file.name} không phải là hình ảnh hợp lệ.` });
-        return;
-      }
-      if (file.size > 4 * 1024 * 1024) {
-        onToast({ type: 'error', message: `Ảnh ${file.name} vượt quá 4MB, vui lòng chọn ảnh nhẹ hơn.` });
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          setNewGuideImages((prev) => [...prev, { name: file.name, url: reader.result as string }]);
-        }
-      };
-      reader.readAsDataURL(file);
-    });
+  if (!product) return null;
 
-    if (imageInputRef.current) imageInputRef.current.value = '';
-  };
+  const noReviewsLabel =
+    locale === 'en' ? 'No reviews yet' : locale === 'zh' ? '暂无评价' : 'Chưa có đánh giá';
+  const unverifiedMetricsLabel =
+    locale === 'en'
+      ? 'Metrics declared by provider, unverified by third-party tracking.'
+      : locale === 'zh'
+        ? '数据由提供方自行公布，尚未经第三方平台验证。'
+        : 'Số liệu do nhà cung cấp công bố, chưa kiểm chứng qua nền tảng thứ ba.';
+  const verifiedMetricsLabel =
+    locale === 'en'
+      ? 'Verified performance link'
+      : locale === 'zh'
+        ? '已验证实盘链接'
+        : 'Đã gắn link kiểm chứng';
+  const riskWarningText =
+    locale === 'en'
+      ? 'Past performance does not guarantee future results. Leveraged trading carries a high risk of capital loss.'
+      : locale === 'zh'
+        ? '过往表现不代表未来收益。杠杆交易存在本金亏损风险。'
+        : 'Kết quả quá khứ không đảm bảo lợi nhuận tương lai. Giao dịch có đòn bẩy tiềm ẩn rủi ro mất vốn.';
 
-  const handleAttachmentFilesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    if (files.length === 0) return;
-
-    files.forEach((file) => {
-      if (file.size > 5 * 1024 * 1024) {
-        onToast({ type: 'error', message: `File ${file.name} vượt quá 5MB.` });
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          setNewGuideFiles((prev) => [
-            ...prev,
-            {
-              name: file.name,
-              size: formatFileSize(file.size),
-              dataUrl: reader.result as string,
-              mimeType: file.type,
-            },
-          ]);
-        }
-      };
-      reader.readAsDataURL(file);
-    });
-
-    if (fileInputRef.current) fileInputRef.current.value = '';
-  };
-
-  const handleAddReview = (e: React.FormEvent) => {
+  const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isAuthenticated) {
-      setShowLoginPromptInReview(true);
-      onToast({ type: 'error', message: 'Vui lòng đăng nhập tài khoản để gửi đánh giá!' });
+    if (!reviewComment.trim() || reviewComment.trim().length < 5) {
+      onToast({ type: 'error', message: 'Nội dung đánh giá cần tối thiểu 5 ký tự.' });
       return;
     }
-    if (!newReviewText.trim()) return;
-    const item: RichReviewItem = {
-      id: 'rev-' + Date.now(),
-      author: user?.fullName || 'Khách hàng AllBotHub',
-      date: formatDate(new Date().toISOString()),
-      rating: newRating,
-      comment: newReviewText.trim(),
-    };
-    const updated = [item, ...reviewsList];
-    setReviewsList(updated);
+
+    setSubmittingReview(true);
     try {
-      const customOnly = updated.filter((r) => r.id.startsWith('rev-') && !r.id.startsWith('rev-extra-'));
-      localStorage.setItem(`shopbotaz_reviews_${slug}`, JSON.stringify(customOnly));
-    } catch {}
-    setNewReviewText('');
-    setShowReviewForm(false);
-    onToast({ type: 'success', message: 'Cảm ơn bạn đã gửi đánh giá sản phẩm!' });
+      const res = await reviewsApi.upsert(productType, productId, {
+        rating: reviewRating,
+        comment: reviewComment.trim(),
+      });
+      if (res.data.success) {
+        onToast({ type: 'success', message: 'Đã lưu đánh giá của bạn thành công!' });
+        await loadReviews();
+        await loadReviewEligibility();
+      }
+    } catch (err: any) {
+      onToast({
+        type: 'error',
+        message: err?.response?.data?.message || 'Không thể gửi đánh giá lúc này.',
+      });
+    } finally {
+      setSubmittingReview(false);
+    }
   };
 
-  const handleAddGuide = (e: React.FormEvent) => {
+  const handleCreatePost = async (e: React.FormEvent, postType: 'GUIDE' | 'WHATS_NEW') => {
     e.preventDefault();
-    if (!isAdmin) {
-      onToast({ type: 'error', message: 'Chỉ Quản trị viên (Admin) mới có quyền đăng bài hướng dẫn!' });
+    if (!postTitle.trim() || !postContent.trim()) {
+      onToast({ type: 'error', message: 'Vui lòng nhập đầy đủ tiêu đề và nội dung.' });
       return;
     }
-    if (!newGuideTitle.trim()) {
-      onToast({ type: 'error', message: 'Vui lòng nhập tiêu đề bài hướng dẫn!' });
-      return;
-    }
-    if (!newGuideContent.trim()) {
-      onToast({ type: 'error', message: 'Vui lòng nhập nội dung bài hướng dẫn!' });
-      return;
-    }
-
-    const nextNum = guidesList.length + 1;
-    const item: GuidePostItem = {
-      id: 'guide-custom-' + Date.now(),
-      number: nextNum,
-      author: user?.fullName || 'AllBotHub Official Admin',
-      isDeveloper: true,
-      isCustom: true,
-      date: formatDate(new Date().toISOString()),
-      title: newGuideTitle.trim(),
-      content: newGuideContent.trim(),
-      images: newGuideImages.length > 0 ? newGuideImages : undefined,
-      attachments: newGuideFiles.length > 0 ? newGuideFiles : undefined,
-    };
-
-    const updated = [...guidesList, item];
-    setGuidesList(updated);
+    setSavingPost(true);
     try {
-      const customOnly = updated.filter((g) => g.isCustom);
-      localStorage.setItem(`shopbotaz_guides_${slug}`, JSON.stringify(customOnly));
-    } catch {}
-
-    setNewGuideTitle('');
-    setNewGuideContent('');
-    setNewGuideImages([]);
-    setNewGuideFiles([]);
-    onToast({ type: 'success', message: 'Đã đăng bài hướng dẫn mới thành công!' });
-  };
-
-  const handleDeleteGuide = (guideId: string) => {
-    if (!isAdmin) return;
-    if (!window.confirm('Xóa bài hướng dẫn này?')) return;
-    const updated = guidesList
-      .filter((g) => g.id !== guideId)
-      .map((g, idx) => ({ ...g, number: idx + 1 }));
-    setGuidesList(updated);
-    try {
-      const customOnly = updated.filter((g) => g.isCustom);
-      localStorage.setItem(`shopbotaz_guides_${slug}`, JSON.stringify(customOnly));
-    } catch {}
-    onToast({ type: 'success', message: 'Đã xóa bài hướng dẫn!' });
-  };
-
-  const handleUpdateImageFilesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    if (files.length === 0) return;
-
-    files.forEach((file) => {
-      if (!file.type.startsWith('image/')) {
-        onToast({ type: 'error', message: `Tệp ${file.name} không phải là hình ảnh hợp lệ.` });
-        return;
+      const res = await contentApi.createPost({
+        productType,
+        productId,
+        postType,
+        title: postTitle.trim(),
+        content: postContent.trim(),
+        version: postType === 'WHATS_NEW' ? postVersion.trim() || product.version : undefined,
+      });
+      if (res.data.success && res.data.data) {
+        setPostTitle('');
+        setPostVersion('');
+        setPostContent('');
+        await loadPosts();
+        onToast({ type: 'success', message: 'Đã đăng bài lên cơ sở dữ liệu thành công!' });
       }
-      if (file.size > 4 * 1024 * 1024) {
-        onToast({ type: 'error', message: `Ảnh ${file.name} vượt quá 4MB, vui lòng chọn ảnh nhẹ hơn.` });
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          setNewUpdateImages((prev) => [...prev, { name: file.name, url: reader.result as string }]);
-        }
-      };
-      reader.readAsDataURL(file);
-    });
-
-    if (updateImageInputRef.current) updateImageInputRef.current.value = '';
+    } catch (err: any) {
+      onToast({
+        type: 'error',
+        message: err?.response?.data?.message || 'Không thể đăng bài lúc này.',
+      });
+    } finally {
+      setSavingPost(false);
+    }
   };
 
-  const handleUpdateAttachmentFilesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    if (files.length === 0) return;
-
-    files.forEach((file) => {
-      if (file.size > 5 * 1024 * 1024) {
-        onToast({ type: 'error', message: `File ${file.name} vượt quá 5MB.` });
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          setNewUpdateFiles((prev) => [
-            ...prev,
-            {
-              name: file.name,
-              size: formatFileSize(file.size),
-              dataUrl: reader.result as string,
-              mimeType: file.type,
-            },
-          ]);
-        }
-      };
-      reader.readAsDataURL(file);
-    });
-
-    if (updateFileInputRef.current) updateFileInputRef.current.value = '';
-  };
-
-  const handleAddWhatsNew = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!isAdmin) {
-      onToast({ type: 'error', message: "Chỉ Quản trị viên (Admin) mới có quyền đăng bài What's new!" });
-      return;
-    }
-    if (!newUpdateTitle.trim()) {
-      onToast({ type: 'error', message: 'Vui lòng nhập tiêu đề bản cập nhật!' });
-      return;
-    }
-    if (!newUpdateContent.trim()) {
-      onToast({ type: 'error', message: 'Vui lòng nhập nội dung cập nhật!' });
-      return;
-    }
-
-    const item: GuidePostItem = {
-      id: 'whatsnew-custom-' + Date.now(),
-      number: whatsNewPosts.length + 1,
-      author: user?.fullName || 'AllBotHub Official Admin',
-      isDeveloper: true,
-      isCustom: true,
-      date: formatDate(new Date().toISOString()),
-      title: newUpdateTitle.trim(),
-      content: newUpdateContent.trim(),
-      images: newUpdateImages.length > 0 ? newUpdateImages : undefined,
-      attachments: newUpdateFiles.length > 0 ? newUpdateFiles : undefined,
-    };
-
-    const updated = [item, ...whatsNewPosts];
-    setWhatsNewPosts(updated);
+  const handleDeletePost = async (id: string) => {
+    if (!window.confirm('Xóa bài đăng này?')) return;
     try {
-      localStorage.setItem(`shopbotaz_whatsnew_${slug}`, JSON.stringify(updated));
-    } catch {}
-
-    setNewUpdateTitle('');
-    setNewUpdateContent('');
-    setNewUpdateImages([]);
-    setNewUpdateFiles([]);
-    onToast({ type: 'success', message: "Đã đăng bản cập nhật mới lên mục What's new!" });
+      await contentApi.deletePost(id);
+      await loadPosts();
+      onToast({ type: 'success', message: 'Đã xóa bài đăng.' });
+    } catch (err: any) {
+      onToast({
+        type: 'error',
+        message: err?.response?.data?.message || 'Không thể xóa bài đăng.',
+      });
+    }
   };
-
-  const handleDeleteWhatsNew = (updateId: string) => {
-    if (!isAdmin) return;
-    if (!window.confirm('Xóa bài cập nhật này?')) return;
-    const updated = whatsNewPosts.filter((u) => u.id !== updateId);
-    setWhatsNewPosts(updated);
-    try {
-      localStorage.setItem(`shopbotaz_whatsnew_${slug}`, JSON.stringify(updated));
-    } catch {}
-    onToast({ type: 'success', message: 'Đã xóa bài cập nhật!' });
-  };
-
-  const relatedBots = fallbackBots.filter((b) => b.slug !== slug).slice(0, 3);
-  const relatedIndicators = fallbackIndicators.filter((i) => i.slug !== slug).slice(0, 3);
-  const relatedSignals = fallbackSignals.filter((s) => s.slug !== slug).slice(0, 3);
-
-  const tabs: Array<{ key: DetailTabKey; label: string; count?: number }> = [
-    { key: 'OVERVIEW', label: t.detail.tabOverview },
-    { key: 'REVIEWS', label: t.detail.tabReviews, count: reviewsList.length },
-    { key: 'GUIDES', label: t.detail.tabGuides, count: guidesList.length },
-    { key: 'WHATS_NEW', label: t.detail.tabWhatsNew, count: changelogItems.length + whatsNewPosts.length },
-  ];
-
-  const accentBorder = isSignal
-    ? 'border-t-emerald-600 text-emerald-700'
-    : isIndicator
-      ? 'border-t-indigo-600 text-indigo-700'
-      : 'border-t-ocean-600 text-ocean-700';
 
   return (
-    <div className="space-y-0">
-      {/* =================================================================== */}
-      {/* MQL5-INSPIRED PRODUCT COMPACT HEADER + 4-TAB BAR                    */}
-      {/* =================================================================== */}
-      <div className="bg-white rounded-t-2xl border border-b-0 border-slate-200 p-5 sm:p-6">
+    <div className="space-y-6">
+      {/* Product Header Card */}
+      <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-7 shadow-sm space-y-5">
         <div className="flex flex-col sm:flex-row gap-5 items-start">
-          {/* Product Square Cover Icon/Thumbnail (Balanced MQL5 style) */}
-          <div className="relative w-full sm:w-36 h-40 sm:h-36 rounded-2xl overflow-hidden bg-slate-900 border border-slate-200 shadow-sm flex-shrink-0">
-            {thumbnailUrl ? (
-              <img src={thumbnailUrl} alt={title} className="w-full h-full object-cover" />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center text-slate-400">
-                <TrendingUp className="w-10 h-10" />
-              </div>
-            )}
-            <div className="absolute top-2 left-2">
-              <Badge platform={platform} />
-            </div>
-            <div
-              className={`absolute bottom-0 inset-x-0 py-1 text-center text-[10px] font-extrabold uppercase tracking-wider text-white ${
-                isSignal
-                  ? 'bg-emerald-600/95'
-                  : isIndicator
-                    ? 'bg-indigo-600/95'
-                    : 'bg-ocean-600/95'
-              }`}
-            >
-              {isSignal ? 'Live Copy Signal' : isIndicator ? 'Custom Indicator' : 'Expert Advisor'}
-            </div>
-          </div>
-
-          {/* Product Metadata Header */}
+          {product.thumbnailUrl && (
+            <img
+              src={product.thumbnailUrl}
+              alt={product.title}
+              className="w-full sm:w-44 h-40 sm:h-32 object-cover rounded-2xl border border-slate-200 flex-shrink-0"
+            />
+          )}
           <div className="flex-1 min-w-0 space-y-2.5">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-                {title}
-              </h1>
-              <div className="inline-flex items-center gap-1 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full">
-                <div className="flex items-center">
-                  {Array.from({ length: 5 }).map((_, idx) => (
-                    <Star key={idx} className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
-                  ))}
+              <Badge platform={product.platform} />
+              <span className="text-xs font-mono font-bold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full">
+                v{product.version}
+              </span>
+              {verifyUrl ? (
+                <a
+                  href={verifyUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full hover:bg-emerald-100"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  {verifiedMetricsLabel}
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full">
+                  <Info className="w-3.5 h-3.5" />
+                  Chưa kiểm chứng bên thứ ba
+                </span>
+              )}
+            </div>
+
+            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+              {product.title}
+            </h1>
+
+            <p className="text-sm text-slate-600 leading-relaxed">{product.shortDesc}</p>
+
+            {/* Real Rating Summary (no 5.00 default!) */}
+            <div className="flex flex-wrap items-center gap-4 pt-1 text-xs text-slate-600">
+              {averageRating !== null && reviewCount > 0 ? (
+                <div className="flex items-center gap-1.5">
+                  <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
+                  <strong className="text-slate-900 font-black">{averageRating.toFixed(1)}</strong>
+                  <span>({reviewCount} đánh giá)</span>
                 </div>
-                <span className="text-xs font-black text-slate-800 ml-0.5">{avgRating}</span>
+              ) : (
+                <span className="text-slate-500 font-medium">{noReviewsLabel}</span>
+              )}
+              <span>•</span>
+              <span className="font-bold text-slate-900">
+                {Number(product.price) === 0
+                  ? t.sidebar.free
+                  : `${formatCurrency(product.price)}${productType === 'SIGNAL' ? t.sidebar.perMonth : ''}`}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Honest Metrics Bar */}
+        <div className="pt-4 border-t border-slate-100 space-y-3">
+          {productType === 'BOT_EA' && bot && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+                <p className="text-slate-500 font-semibold">Win Rate</p>
+                <p className="text-base font-black text-slate-900 mt-0.5">{bot.winRate}%</p>
+              </div>
+              <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+                <p className="text-slate-500 font-semibold">Max Drawdown</p>
+                <p className="text-base font-black text-slate-900 mt-0.5">{bot.maxDrawdown}%</p>
+              </div>
+              <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+                <p className="text-slate-500 font-semibold">Profit Factor</p>
+                <p className="text-base font-black text-slate-900 mt-0.5">{bot.profitFactor}</p>
+              </div>
+              <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+                <p className="text-slate-500 font-semibold">Vốn tối thiểu</p>
+                <p className="text-base font-black text-slate-900 mt-0.5">
+                  {formatCurrency(bot.minDeposit || 500)}
+                </p>
               </div>
             </div>
+          )}
 
-            {/* MQL5 Metadata Strip: Category • Author • Version • Updated • Activations */}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-500">
-              <span
-                className={`font-bold flex items-center gap-1 ${
-                  isSignal
-                    ? 'text-emerald-700'
-                    : isIndicator
-                      ? 'text-indigo-700'
-                      : 'text-ocean-700'
-                }`}
-              >
-                {isSignal ? (
-                  <>
-                    <Radio className="w-3.5 h-3.5" />
-                    {signal ? SIGNAL_CATEGORY_LABELS[signal.category] : 'Trading Signals'}
-                  </>
-                ) : isIndicator ? (
-                  <>
-                    <Activity className="w-3.5 h-3.5" />
-                    {indicator ? INDICATOR_CATEGORY_LABELS[indicator.category] : 'Indicators'}
-                  </>
-                ) : (
-                  <>
-                    <TrendingUp className="w-3.5 h-3.5" />
-                    Experts (Bot EA)
-                  </>
-                )}
-              </span>
-
-              <span className="inline-flex items-center gap-1 font-semibold text-slate-700">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                AllBotHub Official Team
-              </span>
-
-              <span>
-                Version: <strong className="font-mono text-slate-800">{version}</strong>
-              </span>
-
-              <span>
-                Updated: <strong className="text-slate-800">{formatDate(updatedAt)}</strong>
-              </span>
-
-              <span>
-                {isSignal ? (
-                  <>
-                    Subscribers: <strong className="text-emerald-700">{signal?.subscribers ?? 120}</strong>
-                  </>
-                ) : (
-                  <>
-                    Activations: <strong className="text-slate-800">10 VPS</strong>
-                  </>
-                )}
-              </span>
+          {productType === 'INDICATOR' && indicator && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+                <p className="text-slate-500 font-semibold">Phân loại</p>
+                <p className="text-sm font-black text-slate-900 mt-0.5">
+                  {INDICATOR_CATEGORY_LABELS[indicator.category] || indicator.category}
+                </p>
+              </div>
+              <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+                <p className="text-slate-500 font-semibold">Non-Repaint</p>
+                <p className="text-sm font-black text-slate-900 mt-0.5">
+                  {indicator.isNonRepaint ? 'Có' : 'Không'}
+                </p>
+              </div>
+              <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+                <p className="text-slate-500 font-semibold">Cảnh báo</p>
+                <p className="text-sm font-black text-slate-900 mt-0.5">
+                  {indicator.hasAlert ? 'Popup / Push' : 'Không'}
+                </p>
+              </div>
+              <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+                <p className="text-slate-500 font-semibold">Khung giờ</p>
+                <p className="text-sm font-black text-slate-900 mt-0.5">{indicator.timeframes}</p>
+              </div>
             </div>
+          )}
 
-            <p className="text-sm text-slate-600 leading-relaxed pt-0.5">{shortDesc}</p>
+          {productType === 'SIGNAL' && signal && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+                <p className="text-slate-500 font-semibold">Tăng trưởng</p>
+                <p className="text-base font-black text-emerald-700 mt-0.5">
+                  +{signal.growthPercent}%
+                </p>
+              </div>
+              <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+                <p className="text-slate-500 font-semibold">Max Drawdown</p>
+                <p className="text-base font-black text-slate-900 mt-0.5">{signal.maxDrawdown}%</p>
+              </div>
+              <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+                <p className="text-slate-500 font-semibold">Rủi ro</p>
+                <p className="text-sm font-black text-slate-900 mt-0.5">
+                  {SIGNAL_RISK_LABELS[signal.riskLevel] || signal.riskLevel}
+                </p>
+              </div>
+              <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+                <p className="text-slate-500 font-semibold">Server / Phân loại</p>
+                <p className="text-xs font-bold text-slate-900 mt-0.5 truncate">
+                  {signal.brokerServer} • {SIGNAL_CATEGORY_LABELS[signal.category] || signal.category}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Metric Provenance & Risk Warning */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs bg-slate-50 border border-slate-200/80 rounded-xl px-3.5 py-2.5 text-slate-600">
+            <span className="flex items-center gap-1.5">
+              {verifyUrl ? (
+                <>
+                  <ShieldCheck className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                  <span>
+                    Số liệu có link kiểm chứng:{' '}
+                    <a
+                      href={verifyUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-bold text-ocean-700 underline hover:text-ocean-900"
+                    >
+                      Xem tài khoản kiểm chứng
+                    </a>
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Info className="w-4 h-4 text-amber-600 flex-shrink-0" />
+                  <span>{unverifiedMetricsLabel}</span>
+                </>
+              )}
+            </span>
+          </div>
+
+          <div className="flex items-start gap-2 text-xs bg-amber-50/80 border border-amber-200 rounded-xl px-3.5 py-2.5 text-amber-900">
+            <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+            <span>{riskWarningText}</span>
           </div>
         </div>
       </div>
 
-      {/* =================================================================== */}
-      {/* 4 FOLDER TABS BAR: Overview | Reviews | Comments | What's new       */}
-      {/* =================================================================== */}
-      <div className="bg-slate-100/90 border-x border-t border-slate-200 px-3 sm:px-5 pt-2.5 flex items-end gap-1.5 overflow-x-auto">
-        {tabs.map((tab) => {
-          const isActive = activeTab === tab.key;
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => setActiveTab(tab.key)}
-              className={`px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-bold rounded-t-xl transition-all whitespace-nowrap border-x border-t-2 ${
-                isActive
-                  ? `bg-white ${accentBorder} border-x-slate-200 -mb-px pb-[11px] shadow-sm`
-                  : 'bg-slate-200/50 text-slate-600 border-transparent hover:bg-slate-200/90 hover:text-slate-900'
-              }`}
-            >
-              {tab.label}
-              {tab.count !== undefined && (
-                <span
-                  className={`ml-1.5 text-[11px] px-1.5 py-0.5 rounded-md ${
-                    isActive
-                      ? isIndicator
-                        ? 'bg-indigo-50 text-indigo-700'
-                        : 'bg-ocean-50 text-ocean-700'
-                      : 'bg-slate-300/60 text-slate-600'
-                  }`}
-                >
-                  {tab.count}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* =================================================================== */}
-      {/* MAIN TAB CONTENT CONTAINER                                          */}
-      {/* =================================================================== */}
-      <div className="bg-white rounded-b-2xl border border-slate-200 p-5 sm:p-7 shadow-sm">
-        {/* ----------------------------------------------------------------- */}
-        {/* TAB 1: OVERVIEW                                                   */}
-        {/* ----------------------------------------------------------------- */}
-        {activeTab === 'OVERVIEW' && (
-          <div className="space-y-8">
-            {/* Key Performance / Technical Metrics */}
-            {isSignal && signal ? (
-              <div>
-                <h2 className="text-xs font-black text-slate-400 uppercase tracking-wider mb-3">
-                  {t.detail.verifiedSignalMetrics}
-                </h2>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-                  <div className="bg-emerald-50/90 rounded-xl p-3.5 text-center border border-emerald-200">
-                    <p className="text-[10px] font-bold text-emerald-700 uppercase">{t.detail.growth}</p>
-                    <p className="text-2xl font-black text-profit mt-0.5">
-                      +{signal.growthPercent}%
-                    </p>
-                  </div>
-                  <div className="bg-teal-50/80 rounded-xl p-3.5 text-center border border-teal-200">
-                    <p className="text-[10px] font-bold text-teal-800 uppercase">{t.detail.monthlyAvg}</p>
-                    <p className="text-2xl font-black text-teal-900 mt-0.5">
-                      +{signal.monthlyAvg}%
-                    </p>
-                  </div>
-                  <div className="bg-drawdown-bg rounded-xl p-3.5 text-center border border-amber-200">
-                    <p className="text-[10px] font-bold text-slate-500 uppercase">{t.detail.maxDrawdown}</p>
-                    <p className="text-2xl font-black text-drawdown mt-0.5">
-                      {signal.maxDrawdown}%
-                    </p>
-                  </div>
-                  <div className="bg-slate-50 rounded-xl p-3.5 text-center border border-slate-200">
-                    <p className="text-[10px] font-bold text-slate-500 uppercase">{t.detail.riskLevel}</p>
-                    <p className="text-sm font-black text-slate-800 mt-2">
-                      {SIGNAL_RISK_LABELS[signal.riskLevel]}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Extra Live Signal Info Strip */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3 text-xs">
-                  <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70 flex items-center justify-between">
-                    <span className="text-slate-500">{t.detail.winRate}:</span>
-                    <strong className="text-profit">{signal.winRate}%</strong>
-                  </div>
-                  <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70 flex items-center justify-between">
-                    <span className="text-slate-500">{t.detail.profitFactor}:</span>
-                    <strong className="text-slate-900">{signal.profitFactor}</strong>
-                  </div>
-                  <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70 flex items-center justify-between">
-                    <span className="text-slate-500 flex items-center gap-1">
-                      <Users className="w-3.5 h-3.5 text-emerald-600" />
-                      Copy:
-                    </span>
-                    <strong className="text-slate-900">{signal.subscribers} {t.detail.subscribersUnit}</strong>
-                  </div>
-                  <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70 flex items-center justify-between">
-                    <span className="text-slate-500 flex items-center gap-1">
-                      <Server className="w-3.5 h-3.5 text-slate-400" />
-                      {t.detail.minDeposit}:
-                    </span>
-                    <strong className="text-emerald-700">${signal.minDeposit}</strong>
-                  </div>
-                </div>
-              </div>
-            ) : !isIndicator && bot ? (
-              <div>
-                <h2 className="text-xs font-black text-slate-400 uppercase tracking-wider mb-3">
-                  {t.detail.verifiedBotMetrics}
-                </h2>
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-                  <div className="bg-profit-bg rounded-xl p-3.5 text-center border border-emerald-200">
-                    <p className="text-[10px] font-bold text-slate-500 uppercase">{t.detail.winRate}</p>
-                    <p className="text-2xl font-black text-profit mt-0.5">{bot.winRate}%</p>
-                  </div>
-                  <div className="bg-drawdown-bg rounded-xl p-3.5 text-center border border-amber-200">
-                    <p className="text-[10px] font-bold text-slate-500 uppercase">{t.detail.maxDrawdown}</p>
-                    <p className="text-2xl font-black text-drawdown mt-0.5">{bot.maxDrawdown}%</p>
-                  </div>
-                  <div className="bg-ocean-50 rounded-xl p-3.5 text-center border border-ocean-200">
-                    <p className="text-[10px] font-bold text-slate-500 uppercase">{t.detail.profitFactor}</p>
-                    <p className="text-2xl font-black text-ocean-900 mt-0.5">{bot.profitFactor}</p>
-                  </div>
-                  <div className="bg-violet-50/80 rounded-xl p-3.5 text-center border border-violet-200">
-                    <p className="text-[10px] font-bold text-violet-700 uppercase">{t.detail.minDeposit}</p>
-                    <p className="text-2xl font-black text-violet-900 mt-0.5">
-                      ${(bot.minDeposit ?? 500).toLocaleString('en-US')}
-                    </p>
-                  </div>
-                  <div className="bg-slate-50 rounded-xl p-3.5 text-center border border-slate-200 col-span-2 sm:col-span-1">
-                    <p className="text-[10px] font-bold text-slate-500 uppercase">{t.detail.platformLabel}</p>
-                    <p className="text-2xl font-black text-slate-800 mt-0.5">{bot.platform}</p>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              indicator && (
-                <div>
-                  <h2 className="text-xs font-black text-slate-400 uppercase tracking-wider mb-3">
-                    {t.detail.indicatorSpecs}
-                  </h2>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-                    <div className="bg-emerald-50/80 rounded-xl p-3.5 text-center border border-emerald-200">
-                      <p className="text-[10px] font-bold text-emerald-700 uppercase">{t.detail.accuracyRate}</p>
-                      <p className="text-2xl font-black text-profit mt-0.5">
-                        {indicator.accuracyRate}%
-                      </p>
-                    </div>
-                    <div className="bg-indigo-50/80 rounded-xl p-3.5 text-center border border-indigo-200">
-                      <p className="text-[10px] font-bold text-indigo-700 uppercase">{t.detail.signalMechanism}</p>
-                      <p className="text-base font-black text-indigo-900 mt-1.5">
-                        {indicator.isNonRepaint ? '100% Non-Repaint' : t.detail.standard}
-                      </p>
-                    </div>
-                    <div className="bg-amber-50/80 rounded-xl p-3.5 text-center border border-amber-200">
-                      <p className="text-[10px] font-bold text-amber-800 uppercase">{t.detail.alertSupport}</p>
-                      <p className="text-base font-black text-amber-900 mt-1.5 flex items-center justify-center gap-1">
-                        <BellRing className="w-4 h-4 text-amber-600" />
-                        {indicator.hasAlert ? 'App & Telegram' : t.detail.basic}
-                      </p>
-                    </div>
-                    <div className="bg-slate-50 rounded-xl p-3.5 text-center border border-slate-200">
-                      <p className="text-[10px] font-bold text-slate-500 uppercase">{t.detail.timeframes}</p>
-                      <p className="text-sm font-black text-slate-800 mt-2 truncate px-1">
-                        {indicator.timeframes}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )
-            )}
-
-            {/* Highlight Callout Box */}
-            <div
-              className={`rounded-2xl p-4 sm:p-5 border ${
-                isSignal
-                  ? 'bg-emerald-50/60 border-emerald-200/80'
-                  : isIndicator
-                    ? 'bg-indigo-50/50 border-indigo-200/80'
-                    : 'bg-ocean-50/60 border-ocean-200/80'
-              }`}
-            >
-              <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-slate-900 mb-1.5">
-                <Sparkles
-                  className={`w-4 h-4 ${
-                    isSignal
-                      ? 'text-emerald-600'
-                      : isIndicator
-                        ? 'text-indigo-600'
-                        : 'text-ocean-600'
-                  }`}
-                />
-                {t.detail.qualityTitle}
-              </div>
-              <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
-                {isSignal
-                  ? t.detail.qualitySig
-                  : isIndicator
-                    ? t.detail.qualityInd
-                    : t.detail.qualityBot}
-              </p>
-            </div>
-
-            {/* Formatted Strategy / Algorithm Description */}
-            <div>{renderFormattedDescription(description, productType)}</div>
-
-            {/* Recommendations Block */}
-            <div className="space-y-2.5">
-              <h3 className="text-sm font-black uppercase tracking-wider text-slate-900 pb-1.5 border-b border-slate-100">
-                {t.detail.recHeading}
-              </h3>
-              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-slate-700 pt-1">
-                <li className="flex items-center gap-2 bg-slate-50 p-3 rounded-xl border border-slate-100">
-                  <Layers className="w-4 h-4 text-slate-500 flex-shrink-0" />
-                  <span>
-                    <strong>{t.detail.recPlatform}</strong>{' '}
-                    {platform === 'BOTH' ? 'MetaTrader 4 & MetaTrader 5' : `MetaTrader (${platform})`}
-                  </span>
-                </li>
-                <li className="flex items-center gap-2 bg-slate-50 p-3 rounded-xl border border-slate-100">
-                  <FolderOpen className="w-4 h-4 text-slate-500 flex-shrink-0" />
-                  <span>
-                    <strong>{t.detail.recFolder}</strong>{' '}
-                    <code className="font-mono font-bold">
-                      {isIndicator ? 'MQL4/5 → Indicators' : 'MQL4/5 → Experts'}
-                    </code>
-                  </span>
-                </li>
-                <li className="flex items-center gap-2 bg-slate-50 p-3 rounded-xl border border-slate-100">
-                  <ShieldCheck className="w-4 h-4 text-slate-500 flex-shrink-0" />
-                  <span>
-                    <strong>{t.detail.recBroker}</strong> Raw Spread / ECN (Exness, ICMarkets, FTMO)
-                  </span>
-                </li>
-                <li className="flex items-center gap-2 bg-slate-50 p-3 rounded-xl border border-slate-100">
-                  <FileCode className="w-4 h-4 text-slate-500 flex-shrink-0" />
-                  <span>
-                    <strong>{t.detail.recPreset}</strong> {t.detail.recPresetAction}{' '}
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('GUIDES')}
-                      className="font-bold underline text-ocean-700"
-                    >
-                      {t.detail.tabGuides}
-                    </button>
-                  </span>
-                </li>
-              </ul>
-            </div>
-
-            {/* Screenshot & Chart Gallery */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-black uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
-                  <ImageIcon className="w-4 h-4 text-slate-500" />
-                  {t.detail.screenshotsHeading}
-                </h3>
-                <span className="text-[11px] text-slate-400">{t.detail.clickToZoom}</span>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                {galleryItems.map((img, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => setPreviewImageModal({ title: img.title, url: img.url })}
-                    className="group text-left rounded-xl border border-slate-200 overflow-hidden bg-slate-50 hover:border-ocean-400 hover:shadow-md transition-all"
-                  >
-                    <div className="h-24 w-full overflow-hidden bg-slate-900">
-                      <img
-                        src={img.url}
-                        alt={img.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                      />
-                    </div>
-                    <div className="p-2">
-                      <p className="text-[11px] font-bold text-slate-800 line-clamp-1">{img.title}</p>
-                      <p className="text-[10px] text-slate-500 line-clamp-1">{img.subtitle}</p>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Recent Reviews Snippet in Overview */}
-            <div className="pt-4 border-t border-slate-100 space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-black uppercase tracking-wider text-slate-900">
-                  {t.detail.featuredReviews} ({reviewsList.length})
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('REVIEWS')}
-                  className={`text-xs font-bold hover:underline inline-flex items-center gap-1 ${
-                    isIndicator ? 'text-indigo-600' : 'text-ocean-600'
-                  }`}
-                >
-                  {t.detail.viewAllReviewsPrefix} {reviewsList.length} {t.detail.viewAllReviewsSuffix}
-                </button>
-              </div>
-
-              <div className="space-y-3">
-                {reviewsList.slice(0, 2).map((rev) => (
-                  <div
-                    key={rev.id}
-                    className="p-4 rounded-xl bg-slate-50/80 border border-slate-200/70 space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-slate-900">{rev.author}</span>
-                      <div className="flex items-center gap-1">
-                        {Array.from({ length: rev.rating }).map((_, i) => (
-                          <Star key={i} className="w-3 h-3 text-amber-400 fill-amber-400" />
-                        ))}
-                        <span className="text-[11px] text-slate-400 ml-1">{rev.date}</span>
-                      </div>
-                    </div>
-                    <p className="text-xs text-slate-600 leading-relaxed">{rev.comment}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Recommended Products Strip at bottom of Overview */}
-            <div className="pt-4 border-t border-slate-100 space-y-3">
-              <h3 className="text-sm font-black uppercase tracking-wider text-slate-900">
-                {isSignal
-                  ? t.detail.relatedSignals
-                  : isIndicator
-                    ? t.detail.relatedIndicators
-                    : t.detail.relatedBots}
-              </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {(isSignal ? relatedSignals : isIndicator ? relatedIndicators : relatedBots).map((item) => (
-                  <Link
-                    key={item.id}
-                    href={
-                      isSignal
-                        ? `/signals/${item.slug}`
-                        : isIndicator
-                          ? `/indicators/${item.slug}`
-                          : `/bots/${item.slug}`
-                    }
-                    className="group flex items-center gap-3 p-2.5 rounded-xl border border-slate-200 hover:border-ocean-300 hover:bg-slate-50/60 transition-all"
-                  >
-                    <img
-                      src={item.thumbnailUrl || ''}
-                      alt={item.title}
-                      className="w-12 h-12 rounded-lg object-cover flex-shrink-0 bg-slate-200"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold text-slate-900 group-hover:text-ocean-600 truncate">
-                        {item.title}
-                      </p>
-                      <p className="text-[11px] font-black text-ocean-800 mt-0.5">
-                        {Number(item.price) === 0 ? t.detail.freeLabel : formatCurrency(item.price)}
-                        {isSignal && Number(item.price) > 0 ? t.detail.perMonth : ''}
-                      </p>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            </div>
-
-            {/* Risk Disclaimer */}
-            <div className="text-[11px] text-slate-400 italic pt-2 border-t border-slate-100 flex items-start gap-2">
-              <Info className="w-4 h-4 text-slate-400 flex-shrink-0 mt-0.5" />
-              <span>{t.detail.riskDisclaimer}</span>
-            </div>
-          </div>
-        )}
-
-        {/* ----------------------------------------------------------------- */}
-        {/* TAB 2: REVIEWS (MQL5 Image 5 style with Developer Replies)         */}
-        {/* ----------------------------------------------------------------- */}
-        {activeTab === 'REVIEWS' && (
-          <div className="space-y-6">
-            {/* Filter & Action Header */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
-              <div className="flex items-center gap-3">
-                <span className="text-xs font-bold text-slate-500">{t.detail.filterLabel}</span>
-                <select
-                  value={reviewSort}
-                  onChange={(e) => setReviewSort(e.target.value as 'newest' | 'highest')}
-                  className="text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-slate-800 focus:outline-none"
-                >
-                  <option value="newest">{t.detail.sortNewest}</option>
-                  <option value="highest">{t.detail.sortHighest}</option>
-                </select>
-                <span className="text-xs text-slate-400">
-                  {t.detail.avgScore} <strong className="text-slate-800">{avgRating} / 5.0</strong>
-                </span>
-              </div>
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  if (!isAuthenticated) {
-                    setShowLoginPromptInReview(true);
-                    setShowReviewForm(false);
-                    onToast({
-                      type: 'error',
-                      message: t.detail.loginToReviewTitle,
-                    });
-                    return;
-                  }
-                  setShowLoginPromptInReview(false);
-                  setShowReviewForm(!showReviewForm);
-                }}
-              >
-                <Star className="w-3.5 h-3.5 text-amber-500" />
-                {t.detail.writeReview}
-              </Button>
-            </div>
-
-            {/* Login Required Notice when Guest clicks Write Review or views Review section */}
-            {!isAuthenticated && (
-              <div
-                className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all ${
-                  showLoginPromptInReview
-                    ? 'bg-amber-50 border-amber-300 shadow-sm'
-                    : 'bg-slate-50 border-slate-200'
+      {/* Tabs Navigation */}
+      <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="flex border-b border-slate-200 overflow-x-auto">
+          {(
+            [
+              {
+                key: 'OVERVIEW',
+                label: locale === 'en' ? 'Overview' : locale === 'zh' ? '产品概述' : 'Tổng quan',
+                icon: Activity,
+              },
+              {
+                key: 'REVIEWS',
+                label: `${locale === 'en' ? 'Reviews' : locale === 'zh' ? '真实评价' : 'Đánh giá'} (${reviewCount})`,
+                icon: Star,
+              },
+              {
+                key: 'GUIDES',
+                label: `${locale === 'en' ? 'Guides' : locale === 'zh' ? '使用指南' : 'Hướng dẫn'} (${guidePosts.length})`,
+                icon: BookOpen,
+              },
+              {
+                key: 'WHATS_NEW',
+                label: `${locale === 'en' ? "What's New" : locale === 'zh' ? '更新日志' : 'Có gì mới'} (${changelogPosts.length})`,
+                icon: Sparkles,
+              },
+            ] as const
+          ).map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setActiveTab(tab.key)}
+                className={`flex items-center gap-2 px-5 py-3.5 text-xs sm:text-sm font-bold whitespace-nowrap border-b-2 transition-colors ${
+                  active
+                    ? 'border-ocean-600 text-ocean-700 bg-ocean-50/40'
+                    : 'border-transparent text-slate-500 hover:text-slate-900 hover:bg-slate-50'
                 }`}
               >
-                <div className="flex items-start sm:items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center flex-shrink-0">
-                    <Lock className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <p className="text-xs sm:text-sm font-bold text-slate-900">
-                      {t.detail.loginToReviewTitle}
-                    </p>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      {t.detail.loginToReviewSub}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 flex-shrink-0">
-                  <Link href="/login">
-                    <Button variant="primary" size="sm">
-                      {t.detail.loginNow}
-                    </Button>
-                  </Link>
-                  <Link href="/register">
-                    <Button variant="outline" size="sm">
-                      {t.detail.register}
-                    </Button>
-                  </Link>
-                </div>
-              </div>
-            )}
+                <Icon className="w-4 h-4" />
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
 
-            {/* Submit Review Form (Only when Authenticated) */}
-            {isAuthenticated && showReviewForm && (
-              <form
-                onSubmit={handleAddReview}
-                className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3"
-              >
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-slate-700">Chọn số sao:</span>
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <button
-                      key={star}
-                      type="button"
-                      onClick={() => setNewRating(star)}
-                      className="p-0.5"
-                    >
-                      <Star
-                        className={`w-5 h-5 ${
-                          star <= newRating ? 'text-amber-400 fill-amber-400' : 'text-slate-300'
-                        }`}
-                      />
-                    </button>
-                  ))}
-                </div>
-                <textarea
-                  rows={3}
-                  required
-                  value={newReviewText}
-                  onChange={(e) => setNewReviewText(e.target.value)}
-                  placeholder="Chia sẻ trải nghiệm thực tế của bạn về hiệu quả tín hiệu / vận hành trên tài khoản..."
-                  className="w-full p-3 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-ocean-600"
-                />
-                <div className="flex gap-2">
-                  <Button type="submit" variant="primary" size="sm">
-                    Gửi đánh giá
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setShowReviewForm(false)}
-                  >
-                    Đóng
-                  </Button>
-                </div>
-              </form>
-            )}
+        <div className="p-5 sm:p-7">
+          {/* TAB 1: OVERVIEW */}
+          {activeTab === 'OVERVIEW' && (
+            <div className="space-y-6">
+              {renderSafeFormattedDescription(product.description || product.shortDesc, productType)}
 
-            {/* Reviews List with Indented Developer Replies */}
-            <div className="divide-y divide-slate-100">
-              {sortedReviews.map((rev) => (
-                <div key={rev.id} className="py-5 first:pt-1 space-y-3.5">
-                  <div className="flex items-start gap-3.5">
-                    <div className="w-9 h-9 rounded-xl bg-ocean-100 text-ocean-800 font-black text-xs flex items-center justify-center flex-shrink-0">
-                      {rev.author[0]?.toUpperCase() || 'U'}
+              {productType === 'SIGNAL' && signal && (
+                <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex flex-wrap items-center gap-4 text-xs text-slate-600">
+                  <span className="flex items-center gap-1.5">
+                    <Server className="w-4 h-4 text-emerald-600" />
+                    Broker Server: <strong className="text-slate-900">{signal.brokerServer}</strong>
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <Radio className="w-4 h-4 text-emerald-600" />
+                    Vốn tối thiểu: <strong className="text-slate-900">{formatCurrency(signal.minDeposit)}</strong>
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <TrendingUp className="w-4 h-4 text-emerald-600" />
+                    Lợi nhuận TB tháng (tự công bố):{' '}
+                    <strong className="text-slate-900">{signal.monthlyAvg}%</strong>
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 2: REAL REVIEWS (D1) */}
+          {activeTab === 'REVIEWS' && (
+            <div className="space-y-6">
+              {/* Review Eligibility / Form */}
+              <div className="rounded-2xl bg-slate-50 border border-slate-200 p-5">
+                {!isAuthenticated ? (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 text-sm text-slate-700">
+                      <Lock className="w-4 h-4 text-slate-500 flex-shrink-0" />
+                      <span>Vui lòng đăng nhập để gửi đánh giá (chỉ áp dụng cho khách hàng có License).</span>
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2 mb-1">
-                        <span className="text-xs font-extrabold text-slate-900">{rev.author}</span>
-                        <span className="text-[11px] text-slate-400">{rev.date}</span>
-                        <div className="flex items-center gap-0.5 ml-1">
-                          {Array.from({ length: 5 }).map((_, i) => (
+                    <Link href="/login">
+                      <Button variant="primary" size="sm">
+                        Đăng nhập
+                      </Button>
+                    </Link>
+                  </div>
+                ) : !canReview ? (
+                  <div className="flex items-center gap-2.5 text-sm text-slate-600">
+                    <Lock className="w-4 h-4 text-amber-600 flex-shrink-0" />
+                    <span>
+                      Chỉ khách hàng đã sở hữu License của sản phẩm này mới có thể viết đánh giá.
+                    </span>
+                  </div>
+                ) : (
+                  <form onSubmit={handleSubmitReview} className="space-y-3">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <h4 className="text-sm font-black text-slate-900">Đánh giá của bạn</h4>
+                      <div className="flex items-center gap-1">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <button
+                            key={star}
+                            type="button"
+                            onClick={() => setReviewRating(star)}
+                            className="p-1"
+                            aria-label={`${star} sao`}
+                          >
                             <Star
-                              key={i}
-                              className={`w-3.5 h-3.5 ${
-                                i < rev.rating ? 'text-amber-400 fill-amber-400' : 'text-slate-200'
+                              className={`w-5 h-5 ${
+                                star <= reviewRating
+                                  ? 'text-amber-400 fill-amber-400'
+                                  : 'text-slate-300'
                               }`}
                             />
-                          ))}
-                        </div>
+                          </button>
+                        ))}
                       </div>
-                      <p className="text-sm text-slate-700 leading-relaxed">{rev.comment}</p>
                     </div>
-                  </div>
-
-                  {/* Developer Reply (MQL5 Image 5 style) */}
-                  {rev.developerReply && (
-                    <div className="ml-8 sm:ml-12 pl-4 border-l-2 border-ocean-200 bg-slate-50/70 rounded-r-xl p-3.5 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2 text-xs">
-                        <CornerDownRight className="w-3.5 h-3.5 text-ocean-600" />
-                        <span className="text-slate-500">Phản hồi từ nhà phát triển</span>
-                        <span className="font-bold text-ocean-800 inline-flex items-center gap-1">
-                          AllBotHub Official Team
-                          <ShieldCheck className="w-3.5 h-3.5 text-ocean-600" />
-                        </span>
-                        <span className="text-[11px] text-slate-400">{rev.developerReply.date}</span>
-                      </div>
-                      <p className="text-xs text-slate-600 leading-relaxed">
-                        {rev.developerReply.content}
-                      </p>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* ----------------------------------------------------------------- */}
-        {/* TAB 3: HƯỚNG DẪN (ADMIN-ONLY POSTING WITH TITLE, IMAGES & FILES)  */}
-        {/* ----------------------------------------------------------------- */}
-        {activeTab === 'GUIDES' && (
-          <div className="space-y-6">
-            {/* Top Guide Header Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 text-xs">
-              <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-ocean-600 text-white font-bold">
-                  <BookOpen className="w-3.5 h-3.5" />
-                  {guidesList.length} {t.detail.guidesCountLabel}
-                </span>
-                <span className="text-slate-500">{t.detail.guidesSub}</span>
+                    <textarea
+                      rows={3}
+                      required
+                      minLength={5}
+                      maxLength={1000}
+                      value={reviewComment}
+                      onChange={(e) => setReviewComment(e.target.value)}
+                      placeholder="Chia sẻ trải nghiệm thực tế của bạn với sản phẩm này..."
+                      className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-ocean-600"
+                    />
+                    <Button type="submit" variant="primary" size="sm" isLoading={submittingReview}>
+                      <Send className="w-3.5 h-3.5" />
+                      Gửi đánh giá
+                    </Button>
+                  </form>
+                )}
               </div>
-              <span className="text-[11px] text-slate-400 italic">{t.detail.guidesAuthorNote}</span>
-            </div>
 
-            {/* Guide Posts List */}
-            <div className="divide-y divide-slate-100">
-              {guidesList.map((post) => (
-                <div key={post.id} className="py-5 first:pt-1 flex items-start gap-3.5">
-                  <div className="w-9 h-9 rounded-xl font-black text-xs flex items-center justify-center flex-shrink-0 bg-gradient-to-br from-ocean-600 to-ocean-900 text-white shadow-sm">
-                    AB
-                  </div>
-
-                  <div className="flex-1 min-w-0 space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-extrabold text-ocean-800">
-                          {post.author}
-                        </span>
-                        <span className="text-[10px] font-bold bg-ocean-50 text-ocean-700 border border-ocean-200 px-2 py-0.5 rounded-full">
-                          Admin / Official
-                        </span>
-                        <span className="text-[11px] text-slate-400">{post.date}</span>
+              {/* Real Reviews List */}
+              {loadingReviews ? (
+                <div className="py-10 flex justify-center">
+                  <Loader2 className="w-6 h-6 text-ocean-600 animate-spin" />
+                </div>
+              ) : reviews.length === 0 ? (
+                <div className="py-10 text-center text-sm text-slate-500">{noReviewsLabel}</div>
+              ) : (
+                <div className="space-y-4">
+                  {reviews.map((rev) => (
+                    <div
+                      key={rev.id}
+                      className="rounded-2xl border border-slate-200 p-4 space-y-2 bg-white"
+                    >
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-sm text-slate-900">
+                            {rev.user?.fullName || 'Khách hàng'}
+                          </span>
+                          <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                            Đã sở hữu License
+                          </span>
+                        </div>
+                        <span className="text-xs text-slate-400">{formatDate(rev.createdAt)}</span>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-mono font-bold text-slate-400">
-                          #{post.number}
-                        </span>
-                        {isAdmin && post.isCustom && (
+                      <div className="flex items-center gap-0.5">
+                        {[1, 2, 3, 4, 5].map((s) => (
+                          <Star
+                            key={s}
+                            className={`w-3.5 h-3.5 ${
+                              s <= rev.rating ? 'text-amber-400 fill-amber-400' : 'text-slate-200'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      <p className="text-sm text-slate-700 whitespace-pre-line">{rev.comment}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 3: GUIDES (D2 - PostgreSQL) */}
+          {activeTab === 'GUIDES' && (
+            <div className="space-y-6">
+              {isAdmin && (
+                <form
+                  onSubmit={(e) => handleCreatePost(e, 'GUIDE')}
+                  className="rounded-2xl bg-ocean-50/60 border border-ocean-200 p-4 space-y-3"
+                >
+                  <h4 className="text-xs font-black uppercase text-ocean-900">
+                    Admin: Đăng bài Hướng dẫn mới (lưu trên Database)
+                  </h4>
+                  <input
+                    type="text"
+                    required
+                    value={postTitle}
+                    onChange={(e) => setPostTitle(e.target.value)}
+                    placeholder="Tiêu đề hướng dẫn..."
+                    className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+                  />
+                  <textarea
+                    rows={4}
+                    required
+                    value={postContent}
+                    onChange={(e) => setPostContent(e.target.value)}
+                    placeholder="Nội dung hướng dẫn chi tiết..."
+                    className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+                  />
+                  <Button type="submit" variant="primary" size="sm" isLoading={savingPost}>
+                    <Send className="w-3.5 h-3.5" />
+                    Đăng hướng dẫn
+                  </Button>
+                </form>
+              )}
+
+              {loadingPosts ? (
+                <div className="py-10 flex justify-center">
+                  <Loader2 className="w-6 h-6 text-ocean-600 animate-spin" />
+                </div>
+              ) : guidePosts.length === 0 ? (
+                <div className="py-10 text-center text-sm text-slate-500">
+                  Chưa có bài hướng dẫn nào cho sản phẩm này.
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {guidePosts.map((post) => (
+                    <article
+                      key={post.id}
+                      className="rounded-2xl border border-slate-200 p-5 space-y-2 bg-white"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <h4 className="text-base font-black text-slate-900">{post.title}</h4>
+                          <p className="text-xs text-slate-400 mt-0.5">
+                            AllBotHub Team • {formatDate(post.createdAt)}
+                          </p>
+                        </div>
+                        {isAdmin && (
                           <button
                             type="button"
-                            onClick={() => handleDeleteGuide(post.id)}
-                            title="Xóa bài hướng dẫn"
-                            className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                            onClick={() => handleDeletePost(post.id)}
+                            className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
+                            title="Xóa bài"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-4 h-4" />
                           </button>
                         )}
                       </div>
-                    </div>
-
-                    <h4 className="text-sm sm:text-base font-black text-slate-900">{post.title}</h4>
-
-                    <p className="text-xs sm:text-sm text-slate-700 whitespace-pre-line leading-relaxed">
-                      {post.content}
-                    </p>
-
-                    {/* Attached Images Gallery */}
-                    {post.images && post.images.length > 0 && (
-                      <div className="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-2xl">
-                        {post.images.map((img, idx) => (
-                          <button
-                            key={idx}
-                            type="button"
-                            onClick={() =>
-                              setPreviewImageModal({
-                                title: `${post.title} — ${img.name}`,
-                                url: img.url,
-                              })
-                            }
-                            className="block rounded-xl overflow-hidden border border-slate-200 hover:border-ocean-400 transition-all text-left bg-slate-50"
-                          >
-                            <img
-                              src={img.url}
-                              alt={img.name}
-                              className="w-full h-48 object-cover"
-                            />
-                            <p className="px-2.5 py-1.5 text-[11px] text-slate-500 truncate">
-                              {img.name}
-                            </p>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Legacy Single Chart Preview */}
-                    {post.chartPreviewUrl && (
-                      <div className="pt-2">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setPreviewImageModal({
-                              title: post.title || 'Hình ảnh hướng dẫn',
-                              url: post.chartPreviewUrl!,
-                            })
-                          }
-                          className="block max-w-md rounded-xl overflow-hidden border border-slate-200 hover:border-ocean-400 transition-all"
-                        >
-                          <img
-                            src={post.chartPreviewUrl}
-                            alt={post.title}
-                            className="w-full h-48 object-cover"
-                          />
-                        </button>
-                      </div>
-                    )}
-
-                    {/* Downloadable File Attachments (.set, .pdf, .zip, .ex4/.ex5, etc.) */}
-                    {post.attachments && post.attachments.length > 0 && (
-                      <div className="pt-2 space-y-1.5">
-                        <p className="text-[11px] font-bold text-slate-500 uppercase">
-                          Files đính kèm ({post.attachments.length}):
-                        </p>
-                        <div className="flex flex-col sm:flex-row flex-wrap gap-2">
-                          {post.attachments.map((att, idx) => (
-                            <button
-                              key={idx}
-                              type="button"
-                              onClick={() => handleDownloadAttachment(att)}
-                              className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 hover:bg-ocean-50 border border-slate-200 hover:border-ocean-300 text-xs font-semibold text-ocean-700 transition-all"
-                            >
-                              <FileCode className="w-4 h-4 text-ocean-600 flex-shrink-0" />
-                              <span className="underline">{att.name}</span>
-                              <span className="text-[10px] text-slate-400 font-mono">{att.size}</span>
-                              <Download className="w-3.5 h-3.5 text-slate-400" />
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Admin-Only Guide Composer */}
-            <div className="pt-5 border-t border-slate-200">
-              {isAdmin ? (
-                <form
-                  onSubmit={handleAddGuide}
-                  className="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-ocean-200/80 space-y-4"
-                >
-                  <div className="flex items-center justify-between flex-wrap gap-2">
-                    <div className="flex items-center gap-2">
-                      <ShieldCheck className="w-4 h-4 text-amber-600" />
-                      <span className="text-xs font-black text-slate-800 uppercase tracking-wider">
-                        Đăng bài hướng dẫn mới (Chỉ dành cho Admin)
-                      </span>
-                    </div>
-                    <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full">
-                      Quyền Quản trị viên
-                    </span>
-                  </div>
-
-                  {/* Required Guide Title */}
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">
-                      Tiêu đề bài hướng dẫn <span className="text-rose-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={newGuideTitle}
-                      onChange={(e) => setNewGuideTitle(e.target.value)}
-                      placeholder="VD: Hướng dẫn cài đặt file .set Low-Risk trên VPS Exness..."
-                      className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-ocean-600"
-                    />
-                  </div>
-
-                  {/* Guide Content */}
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">
-                      Nội dung hướng dẫn <span className="text-rose-500">*</span>
-                    </label>
-                    <textarea
-                      rows={4}
-                      required
-                      value={newGuideContent}
-                      onChange={(e) => setNewGuideContent(e.target.value)}
-                      placeholder="Nhập chi tiết từng bước cài đặt, lưu ý khung giờ giao dịch, thông số khuyên dùng..."
-                      className="w-full p-3.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-ocean-600"
-                    />
-                  </div>
-
-                  {/* Image & File Upload Controls */}
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <input
-                      ref={imageInputRef}
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      onChange={handleImageFilesChange}
-                      className="hidden"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => imageInputRef.current?.click()}
-                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-ocean-50 border border-slate-200 hover:border-ocean-300 text-xs font-bold text-slate-700 hover:text-ocean-700 transition-colors"
-                    >
-                      <ImageIcon className="w-4 h-4 text-ocean-600" />
-                      Đính kèm ảnh minh họa
-                    </button>
-
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      multiple
-                      onChange={handleAttachmentFilesChange}
-                      className="hidden"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-xs font-bold text-slate-700 hover:text-indigo-700 transition-colors"
-                    >
-                      <Paperclip className="w-4 h-4 text-indigo-600" />
-                      Đính kèm file (.set, .pdf, .zip...)
-                    </button>
-                  </div>
-
-                  {/* Preview Selected Images */}
-                  {newGuideImages.length > 0 && (
-                    <div className="space-y-1.5">
-                      <p className="text-[11px] font-bold text-slate-500 uppercase">
-                        Ảnh sẽ đăng ({newGuideImages.length}):
+                      <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+                        {post.content}
                       </p>
-                      <div className="flex flex-wrap gap-2.5">
-                        {newGuideImages.map((img, idx) => (
-                          <div
-                            key={idx}
-                            className="relative w-24 h-20 rounded-xl overflow-hidden border border-slate-200 bg-white group"
-                          >
-                            <img src={img.url} alt={img.name} className="w-full h-full object-cover" />
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setNewGuideImages((prev) => prev.filter((_, i) => i !== idx))
-                              }
-                              className="absolute top-1 right-1 w-5 h-5 rounded-full bg-slate-900/80 text-white flex items-center justify-center hover:bg-rose-600"
-                            >
-                              <X className="w-3 h-3" />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Preview Selected Files */}
-                  {newGuideFiles.length > 0 && (
-                    <div className="space-y-1.5">
-                      <p className="text-[11px] font-bold text-slate-500 uppercase">
-                        Tệp đính kèm ({newGuideFiles.length}):
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        {newGuideFiles.map((file, idx) => (
-                          <div
-                            key={idx}
-                            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700"
-                          >
-                            <Upload className="w-3.5 h-3.5 text-indigo-600" />
-                            <span className="max-w-[180px] truncate">{file.name}</span>
-                            <span className="text-[10px] text-slate-400 font-mono">{file.size}</span>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setNewGuideFiles((prev) => prev.filter((_, i) => i !== idx))
-                              }
-                              className="text-slate-400 hover:text-rose-600"
-                            >
-                              <X className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="pt-1">
-                    <Button type="submit" variant="primary" size="sm">
-                      <Send className="w-3.5 h-3.5" />
-                      Đăng bài hướng dẫn
-                    </Button>
-                  </div>
-                </form>
-              ) : (
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-2.5 text-xs text-slate-500">
-                  <ShieldCheck className="w-4 h-4 text-ocean-600 flex-shrink-0" />
-                  <span>{t.detail.adminGuideNotice}</span>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* ----------------------------------------------------------------- */}
-        {/* TAB 4: WHAT'S NEW (CHANGELOG + ADMIN-ONLY POSTING WITH IMG/FILES) */}
-        {/* ----------------------------------------------------------------- */}
-        {activeTab === 'WHATS_NEW' && (
-          <div className="space-y-7">
-            {/* Custom Admin-Published What's New Posts (Newest First) */}
-            {whatsNewPosts.map((post, pIdx) => (
-              <div
-                key={post.id}
-                className={`${pIdx !== 0 ? 'pt-6 border-t border-slate-100' : ''} space-y-3`}
-              >
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center flex-wrap gap-2.5">
-                    <h3
-                      className={`text-base font-black ${
-                        isIndicator ? 'text-indigo-700' : 'text-emerald-700'
-                      }`}
-                    >
-                      {post.title}
-                    </h3>
-                    <span className="text-xs font-mono text-slate-400">{post.date}</span>
-                    {pIdx === 0 && (
-                      <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        Bản mới nhất
-                      </span>
-                    )}
-                    <span className="text-[10px] font-bold bg-ocean-50 text-ocean-700 border border-ocean-200 px-2 py-0.5 rounded-full">
-                      Admin / Official
-                    </span>
-                  </div>
-                  {isAdmin && (
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteWhatsNew(post.id)}
-                      title="Xóa bài cập nhật"
-                      className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-
-                <p className="text-xs sm:text-sm text-slate-700 whitespace-pre-line leading-relaxed">
-                  {post.content}
-                </p>
-
-                {post.images && post.images.length > 0 && (
-                  <div className="pt-1 grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-2xl">
-                    {post.images.map((img, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() =>
-                          setPreviewImageModal({
-                            title: `${post.title} — ${img.name}`,
-                            url: img.url,
-                          })
-                        }
-                        className="block rounded-xl overflow-hidden border border-slate-200 hover:border-ocean-400 transition-all text-left bg-slate-50"
-                      >
-                        <img src={img.url} alt={img.name} className="w-full h-48 object-cover" />
-                        <p className="px-2.5 py-1.5 text-[11px] text-slate-500 truncate">{img.name}</p>
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {post.attachments && post.attachments.length > 0 && (
-                  <div className="pt-1 space-y-1.5">
-                    <p className="text-[11px] font-bold text-slate-500 uppercase">
-                      Files đính kèm ({post.attachments.length}):
-                    </p>
-                    <div className="flex flex-col sm:flex-row flex-wrap gap-2">
-                      {post.attachments.map((att, idx) => (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => handleDownloadAttachment(att)}
-                          className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 hover:bg-ocean-50 border border-slate-200 hover:border-ocean-300 text-xs font-semibold text-ocean-700 transition-all"
-                        >
-                          <FileCode className="w-4 h-4 text-ocean-600 flex-shrink-0" />
-                          <span className="underline">{att.name}</span>
-                          <span className="text-[10px] text-slate-400 font-mono">{att.size}</span>
-                          <Download className="w-3.5 h-3.5 text-slate-400" />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            ))}
-
-            {/* Default Version Changelog History */}
-            {changelogItems.map((log, idx) => (
-              <div
-                key={log.version}
-                className={`${idx !== 0 || whatsNewPosts.length > 0 ? 'pt-6 border-t border-slate-100' : ''} space-y-3`}
-              >
-                <div className="flex items-baseline gap-3">
-                  <h3
-                    className={`text-base font-black ${
-                      isIndicator ? 'text-indigo-700' : 'text-emerald-700'
-                    }`}
-                  >
-                    Version {log.version}
-                  </h3>
-                  <span className="text-xs font-mono text-slate-400">{log.date}</span>
-                  {idx === 0 && whatsNewPosts.length === 0 && (
-                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      Bản mới nhất
-                    </span>
-                  )}
-                </div>
-
-                <ol className="space-y-2 text-xs sm:text-sm text-slate-700 list-decimal list-inside leading-relaxed">
-                  {log.highlights.map((h, hIdx) => (
-                    <li key={hIdx}>{h}</li>
+                    </article>
                   ))}
-                </ol>
-
-                {log.codeNote && (
-                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 font-mono text-xs text-slate-700 whitespace-pre-line">
-                    <p className="text-[10px] font-sans font-bold uppercase text-slate-400 mb-1">
-                      Tham số mới bổ sung trong Inputs:
-                    </p>
-                    {log.codeNote}
-                  </div>
-                )}
-
-                {idx === 0 && (
-                  <p className="text-xs text-slate-500 italic">
-                    * Khuyến nghị khách hàng đang sở hữu License tải lại file .{platform === 'MT4' ? 'ex4' : 'ex5'} mới nhất trong mục Kho License (miễn phí cập nhật 100%).
-                  </p>
-                )}
-              </div>
-            ))}
-
-            {/* Admin-Only What's New Composer (Identical to Guides) */}
-            <div className="pt-5 border-t border-slate-200">
-              {isAdmin ? (
-                <form
-                  onSubmit={handleAddWhatsNew}
-                  className="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-emerald-200/80 space-y-4"
-                >
-                  <div className="flex items-center justify-between flex-wrap gap-2">
-                    <div className="flex items-center gap-2">
-                      <ShieldCheck className="w-4 h-4 text-amber-600" />
-                      <span className="text-xs font-black text-slate-800 uppercase tracking-wider">
-                        Đăng bản cập nhật What&apos;s new mới (Chỉ dành cho Admin)
-                      </span>
-                    </div>
-                    <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full">
-                      Quyền Quản trị viên
-                    </span>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">
-                      Tiêu đề / Phiên bản cập nhật <span className="text-rose-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={newUpdateTitle}
-                      onChange={(e) => setNewUpdateTitle(e.target.value)}
-                      placeholder="VD: Version 3.0 — Nâng cấp bộ lọc tin tức AI & tối ưu Drawdown..."
-                      className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-ocean-600"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">
-                      Nội dung cập nhật <span className="text-rose-500">*</span>
-                    </label>
-                    <textarea
-                      rows={4}
-                      required
-                      value={newUpdateContent}
-                      onChange={(e) => setNewUpdateContent(e.target.value)}
-                      placeholder="Mô tả các tính năng mới, bản vá lỗi, thay đổi tham số Inputs..."
-                      className="w-full p-3.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-ocean-600"
-                    />
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <input
-                      ref={updateImageInputRef}
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      onChange={handleUpdateImageFilesChange}
-                      className="hidden"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => updateImageInputRef.current?.click()}
-                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-ocean-50 border border-slate-200 hover:border-ocean-300 text-xs font-bold text-slate-700 hover:text-ocean-700 transition-colors"
-                    >
-                      <ImageIcon className="w-4 h-4 text-ocean-600" />
-                      Đính kèm ảnh minh họa
-                    </button>
-
-                    <input
-                      ref={updateFileInputRef}
-                      type="file"
-                      multiple
-                      onChange={handleUpdateAttachmentFilesChange}
-                      className="hidden"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => updateFileInputRef.current?.click()}
-                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-xs font-bold text-slate-700 hover:text-indigo-700 transition-colors"
-                    >
-                      <Paperclip className="w-4 h-4 text-indigo-600" />
-                      Đính kèm file (.ex4, .ex5, .set, .zip...)
-                    </button>
-                  </div>
-
-                  {newUpdateImages.length > 0 && (
-                    <div className="space-y-1.5">
-                      <p className="text-[11px] font-bold text-slate-500 uppercase">
-                        Ảnh sẽ đăng ({newUpdateImages.length}):
-                      </p>
-                      <div className="flex flex-wrap gap-2.5">
-                        {newUpdateImages.map((img, idx) => (
-                          <div
-                            key={idx}
-                            className="relative w-24 h-20 rounded-xl overflow-hidden border border-slate-200 bg-white"
-                          >
-                            <img src={img.url} alt={img.name} className="w-full h-full object-cover" />
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setNewUpdateImages((prev) => prev.filter((_, i) => i !== idx))
-                              }
-                              className="absolute top-1 right-1 w-5 h-5 rounded-full bg-slate-900/80 text-white flex items-center justify-center hover:bg-rose-600"
-                            >
-                              <X className="w-3 h-3" />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {newUpdateFiles.length > 0 && (
-                    <div className="space-y-1.5">
-                      <p className="text-[11px] font-bold text-slate-500 uppercase">
-                        Tệp đính kèm ({newUpdateFiles.length}):
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        {newUpdateFiles.map((file, idx) => (
-                          <div
-                            key={idx}
-                            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700"
-                          >
-                            <Upload className="w-3.5 h-3.5 text-indigo-600" />
-                            <span className="max-w-[180px] truncate">{file.name}</span>
-                            <span className="text-[10px] text-slate-400 font-mono">{file.size}</span>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setNewUpdateFiles((prev) => prev.filter((_, i) => i !== idx))
-                              }
-                              className="text-slate-400 hover:text-rose-600"
-                            >
-                              <X className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="pt-1">
-                    <Button type="submit" variant="primary" size="sm">
-                      <Send className="w-3.5 h-3.5" />
-                      Đăng bản cập nhật
-                    </Button>
-                  </div>
-                </form>
-              ) : (
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-2.5 text-xs text-slate-500">
-                  <ShieldCheck className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                  <span>{t.detail.adminWhatsNewNotice}</span>
                 </div>
               )}
             </div>
-          </div>
-        )}
-      </div>
+          )}
 
-      {/* Lightbox Modal for Screenshot Preview */}
-      <Modal
-        isOpen={Boolean(previewImageModal)}
-        onClose={() => setPreviewImageModal(null)}
-        title={previewImageModal?.title || 'Xem chi tiết biểu đồ'}
-      >
-        {previewImageModal && (
-          <div className="space-y-3">
-            <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-900">
-              <img
-                src={previewImageModal.url}
-                alt={previewImageModal.title}
-                className="w-full max-h-[65vh] object-contain"
-              />
+          {/* TAB 4: WHAT'S NEW (D2 - PostgreSQL) */}
+          {activeTab === 'WHATS_NEW' && (
+            <div className="space-y-6">
+              {isAdmin && (
+                <form
+                  onSubmit={(e) => handleCreatePost(e, 'WHATS_NEW')}
+                  className="rounded-2xl bg-indigo-50/60 border border-indigo-200 p-4 space-y-3"
+                >
+                  <h4 className="text-xs font-black uppercase text-indigo-900">
+                    Admin: Đăng bản cập nhật mới (What&apos;s New)
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <input
+                      type="text"
+                      required
+                      value={postTitle}
+                      onChange={(e) => setPostTitle(e.target.value)}
+                      placeholder="Tiêu đề bản cập nhật..."
+                      className="sm:col-span-2 px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+                    />
+                    <input
+                      type="text"
+                      value={postVersion}
+                      onChange={(e) => setPostVersion(e.target.value)}
+                      placeholder={`Phiên bản (VD: ${product.version})`}
+                      className="px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+                    />
+                  </div>
+                  <textarea
+                    rows={4}
+                    required
+                    value={postContent}
+                    onChange={(e) => setPostContent(e.target.value)}
+                    placeholder="Chi tiết thay đổi của phiên bản..."
+                    className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+                  />
+                  <Button type="submit" variant="primary" size="sm" isLoading={savingPost}>
+                    <Send className="w-3.5 h-3.5" />
+                    Đăng cập nhật
+                  </Button>
+                </form>
+              )}
+
+              {loadingPosts ? (
+                <div className="py-10 flex justify-center">
+                  <Loader2 className="w-6 h-6 text-ocean-600 animate-spin" />
+                </div>
+              ) : changelogPosts.length === 0 ? (
+                <div className="py-10 text-center text-sm text-slate-500">
+                  Chưa có nhật ký cập nhật nào được đăng.
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {changelogPosts.map((post) => (
+                    <article
+                      key={post.id}
+                      className="rounded-2xl border border-slate-200 p-5 space-y-2 bg-white"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {post.version && (
+                            <span className="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                              v{post.version}
+                            </span>
+                          )}
+                          <h4 className="text-base font-black text-slate-900">{post.title}</h4>
+                        </div>
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeletePost(post.id)}
+                            className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
+                            title="Xóa bài"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-400">{formatDate(post.createdAt)}</p>
+                      <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+                        {post.content}
+                      </p>
+                    </article>
+                  ))}
+                </div>
+              )}
             </div>
-            <div className="flex justify-end">
-              <a
-                href={previewImageModal.url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-ocean-600 hover:underline"
-              >
-                Mở ảnh kích thước gốc <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            </div>
-          </div>
-        )}
-      </Modal>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
-

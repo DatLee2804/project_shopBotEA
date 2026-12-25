@@ -86,6 +86,20 @@ enum InquiryStatus {
   CLOSED
 }
 
+enum ProductPostType {
+  GUIDE
+  WHATS_NEW
+}
+
+enum CommunityPlatform {
+  TELEGRAM
+  ZALO
+  YOUTUBE
+  TIKTOK
+  FACEBOOK
+  OTHER
+}
+
 model User {
   id           String      @id @default(uuid())
   email        String      @unique
@@ -123,6 +137,7 @@ model Bot {
   maxDrawdown  Float     @default(0)
   profitFactor Float     @default(0)
   minDeposit   Float     @default(500)
+  verifyUrl    String?
   status       BotStatus @default(APPROVED)
 
   sellerId     String
@@ -158,6 +173,7 @@ model Indicator {
   isNonRepaint Boolean           @default(true)
   hasAlert     Boolean           @default(true)
   timeframes   String            @default("M5, M15, H1, H4")
+  verifyUrl    String?
   status       IndicatorStatus   @default(APPROVED)
 
   sellerId     String
@@ -199,6 +215,7 @@ model Signal {
   riskLevel     SignalRisk     @default(LOW)
   brokerServer  String         @default("Exness-MT5Real")
   minDeposit    Float          @default(200)
+  verifyUrl     String?
   status        SignalStatus   @default(APPROVED)
 
   sellerId      String
@@ -321,4 +338,39 @@ model RateLimitBucket {
   expiresAt   DateTime
 
   @@index([expiresAt])
+}
+
+/// Bảng lưu bài Hướng dẫn (GUIDE) và Nhật ký cập nhật (WHATS_NEW) do Admin đăng
+model ProductPost {
+  id          String          @id @default(uuid())
+  productType ProductType
+  botId       String?
+  indicatorId String?
+  signalId    String?
+  postType    ProductPostType
+  title       String
+  content     String          @db.Text
+  version     String?
+  authorId    String
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([productType, postType])
+  @@index([botId])
+  @@index([indicatorId])
+  @@index([signalId])
+}
+
+/// Bảng lưu liên kết cộng đồng chính thức do Admin quản lý
+model CommunityLink {
+  id        String            @id @default(uuid())
+  platform  CommunityPlatform
+  title     String
+  subtitle  String
+  url       String
+  badge     String?
+  isActive  Boolean           @default(true)
+  sortOrder Int               @default(0)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
 }

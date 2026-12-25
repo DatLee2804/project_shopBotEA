@@ -12,6 +12,8 @@ import { StorageModule } from './modules/storage/storage.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { LicensesModule } from './modules/licenses/licenses.module';
 import { InquiriesModule } from './modules/inquiries/inquiries.module';
+import { ReviewsModule } from './modules/reviews/reviews.module';
+import { ContentModule } from './modules/content/content.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import { RateLimitGuard } from './common/rate-limit/rate-limit.guard';
@@ -28,6 +30,8 @@ import { RateLimitGuard } from './common/rate-limit/rate-limit.guard';
     OrdersModule,
     LicensesModule,
     InquiriesModule,
+    ReviewsModule,
+    ContentModule,
   ],
   controllers: [AppController],
   providers: [

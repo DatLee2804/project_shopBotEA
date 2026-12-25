@@ -134,4 +134,11 @@ export class CreateIndicatorDto {
   @IsString()
   @IsOptional()
   timeframes?: string;
+
+  @ApiPropertyOptional({
+    description: 'Link kiểm chứng Myfxbook hoặc MQL5 (https)',
+  })
+  @IsString()
+  @IsOptional()
+  verifyUrl?: string;
 }

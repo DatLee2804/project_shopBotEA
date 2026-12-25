@@ -9,7 +9,6 @@ import { formatCurrency } from '@/lib/utils';
 import { SIGNAL_CATEGORY_LABELS, SIGNAL_RISK_LABELS } from '@/lib/fallback-data';
 import {
   Radio,
-  Users,
   TrendingUp,
   ArrowRight,
   Server,
@@ -52,26 +51,28 @@ export function SignalCard({ signal }: SignalCardProps) {
 
         {/* Top Left Badges: Product Type + Platform + Weeks Live */}
         <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
-          <span className="inline-flex items-center gap-1 bg-emerald-600/95 backdrop-blur-md text-white text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full shadow-sm">
+          <span className="inline-flex items-center gap-1 bg-emerald-600/95 backdrop-blur-md text-white text-xs font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full shadow-sm">
             <Radio className="w-3 h-3" />
             Signal
           </span>
           <Badge platform={signal.platform} />
-          <span className="bg-black/60 backdrop-blur-md text-white text-[11px] font-mono px-2 py-0.5 rounded-full inline-flex items-center gap-1">
-            <Clock className="w-2.5 h-2.5 text-emerald-300" />
-            {signal.weeksActive}w Live
-          </span>
+          {signal.verifyUrl ? (
+            <span className="bg-emerald-900/80 backdrop-blur-md text-emerald-100 text-xs font-semibold px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+              <ShieldCheck className="w-3 h-3 text-emerald-300" />
+              Verified
+            </span>
+          ) : (
+            <span className="bg-black/60 backdrop-blur-md text-white text-xs px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+              <Clock className="w-3 h-3 text-amber-300" />
+              {signal.weeksActive}w
+            </span>
+          )}
         </div>
 
-        {/* Free Tag or Subscribers Badge */}
-        {Number(signal.price) === 0 ? (
+        {/* Free Tag */}
+        {Number(signal.price) === 0 && (
           <div className="absolute top-3 right-3 bg-profit text-white text-xs font-bold px-2.5 py-0.5 rounded-full shadow-sm">
             {t.card.freeTag}
-          </div>
-        ) : (
-          <div className="absolute bottom-3 right-3 inline-flex items-center gap-1 bg-slate-900/85 backdrop-blur-md text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full shadow-sm border border-white/15">
-            <Users className="w-3 h-3 text-emerald-400" />
-            {signal.subscribers} {t.card.copiers}
           </div>
         )}
       </div>

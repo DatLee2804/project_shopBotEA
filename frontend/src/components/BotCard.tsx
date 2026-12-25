@@ -56,10 +56,17 @@ export function BotCard({ bot }: BotCardProps) {
       {/* Content */}
       <div className="flex-1 p-5 flex flex-col justify-between">
         <div>
-          {/* Company badge */}
-          <div className="flex items-center gap-1.5 text-xs text-ocean-700 font-semibold mb-2">
-            <ShieldCheck className="w-4 h-4 text-ocean-600 flex-shrink-0" />
-            <span className="truncate">{t.card.officialProduct}</span>
+          {/* Company / verification badge */}
+          <div className="flex items-center justify-between gap-2 text-xs font-semibold mb-2">
+            <span className="flex items-center gap-1.5 text-ocean-700 truncate">
+              <ShieldCheck className="w-4 h-4 text-ocean-600 flex-shrink-0" />
+              <span className="truncate">{t.card.officialProduct}</span>
+            </span>
+            {bot.verifyUrl && (
+              <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full flex-shrink-0">
+                Verified
+              </span>
+            )}
           </div>
 
           {/* Title */}
