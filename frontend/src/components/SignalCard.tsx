@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { Signal } from '@/types';
 import { Badge } from './ui/Badge';
 import { useLanguage } from './LanguageProvider';
@@ -37,10 +38,13 @@ export function SignalCard({ signal }: SignalCardProps) {
       {/* Thumbnail */}
       <div className="relative h-44 w-full bg-gradient-to-tr from-emerald-950 via-slate-900 to-teal-900 overflow-hidden">
         {signal.thumbnailUrl ? (
-          <img
+          <Image
             src={signal.thumbnailUrl}
             alt={signal.title}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-90"
+            fill
+            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+            loading="lazy"
+            className="object-cover group-hover:scale-105 transition-transform duration-500 opacity-90"
           />
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center text-emerald-300/60">
@@ -82,12 +86,12 @@ export function SignalCard({ signal }: SignalCardProps) {
         <div>
           {/* Category & Risk Pill */}
           <div className="flex items-center justify-between gap-2 mb-2">
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-100 px-2.5 py-0.5 rounded-full">
+            <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-100 px-2.5 py-0.5 rounded-full">
               <TrendingUp className="w-3 h-3 text-emerald-600" />
               {categoryLabel}
             </span>
 
-            <span className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${riskBadgeClass}`}>
+            <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full border ${riskBadgeClass}`}>
               {riskLabel}
             </span>
           </div>
@@ -100,7 +104,7 @@ export function SignalCard({ signal }: SignalCardProps) {
           </Link>
 
           {/* Broker Server line */}
-          <p className="text-[11px] text-slate-400 font-medium flex items-center gap-1 mb-2">
+          <p className="text-xs text-slate-400 font-medium flex items-center gap-1 mb-2">
             <Server className="w-3 h-3 text-slate-400" />
             {t.card.brokerServer} <span className="font-mono text-slate-600">{signal.brokerServer}</span> • {t.card.minCapital}{' '}
             <strong className="text-slate-700">${signal.minDeposit}</strong>
@@ -116,21 +120,21 @@ export function SignalCard({ signal }: SignalCardProps) {
           {/* Signal Specific Live Metrics Box (Growth / Monthly / Max DD) */}
           <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-emerald-50/50 border border-emerald-100/80 mb-4">
             <div className="flex flex-col items-center justify-center text-center">
-              <span className="text-[10px] uppercase font-bold text-slate-400">{t.card.growth}</span>
+              <span className="text-xs uppercase font-bold text-slate-400">{t.card.growth}</span>
               <span className="text-xs font-extrabold text-profit mt-0.5">
                 +{signal.growthPercent}%
               </span>
             </div>
 
             <div className="flex flex-col items-center justify-center text-center border-x border-emerald-100 px-1">
-              <span className="text-[10px] uppercase font-bold text-slate-400">{t.card.monthlyAvg}</span>
+              <span className="text-xs uppercase font-bold text-slate-400">{t.card.monthlyAvg}</span>
               <span className="text-xs font-extrabold text-emerald-700 mt-0.5">
                 +{signal.monthlyAvg}%
               </span>
             </div>
 
             <div className="flex flex-col items-center justify-center text-center px-1">
-              <span className="text-[10px] uppercase font-bold text-slate-400">Max DD</span>
+              <span className="text-xs uppercase font-bold text-slate-400">Max DD</span>
               <span className="text-xs font-extrabold text-drawdown mt-0.5">
                 {signal.maxDrawdown}%
               </span>
@@ -140,7 +144,7 @@ export function SignalCard({ signal }: SignalCardProps) {
           {/* Price & CTA */}
           <div className="flex items-center justify-between pt-2 border-t border-slate-100">
             <div>
-              <span className="text-[10px] text-slate-400 font-medium flex items-center gap-1">
+              <span className="text-xs text-slate-400 font-medium flex items-center gap-1">
                 <ShieldCheck className="w-3 h-3 text-emerald-500" />
                 {Number(signal.price) === 0 ? t.card.freeCopy : t.card.copyFee}
               </span>
@@ -149,7 +153,7 @@ export function SignalCard({ signal }: SignalCardProps) {
                   {Number(signal.price) === 0 ? t.detail.freeLabel : formatCurrency(signal.price)}
                 </span>
                 {Number(signal.price) > 0 && (
-                  <span className="text-[11px] text-slate-400 font-medium">{t.card.perMonth}</span>
+                  <span className="text-xs text-slate-400 font-medium">{t.card.perMonth}</span>
                 )}
               </div>
             </div>

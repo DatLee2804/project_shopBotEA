@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense } from 'react';
+import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { BotCard } from '@/components/BotCard';
 import { IndicatorCard } from '@/components/IndicatorCard';
@@ -83,7 +83,14 @@ export function HomeClient({
   showSignals,
   apiError = false,
 }: HomeClientProps) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
+  const [showAllBots, setShowAllBots] = useState(false);
+  const [showAllIndicators, setShowAllIndicators] = useState(false);
+  const [showAllSignals, setShowAllSignals] = useState(false);
+  const viewAllText =
+    locale === 'en' ? 'View all' : locale === 'zh' ? '查看全部' : 'Xem tất cả';
+  const collapseText =
+    locale === 'en' ? 'Show less' : locale === 'zh' ? '收起' : 'Thu gọn';
   const selectedCategory = searchParams.category || 'ALL';
   const selectedSignalCategory = searchParams.signalCategory || 'ALL';
 
@@ -106,7 +113,7 @@ export function HomeClient({
   ];
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen overflow-x-hidden">
       {apiError && (
         <div className="bg-rose-50 border-b border-rose-200 px-4 py-3 text-center text-sm text-rose-800">
           Không thể tải dữ liệu sản phẩm từ máy chủ. Vui lòng thử tải lại trang sau ít phút.{' '}
@@ -325,11 +332,26 @@ export function HomeClient({
             </div>
 
             {bots.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {bots.map((bot) => (
-                  <BotCard key={bot.id} bot={bot} />
-                ))}
-              </div>
+              <>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {bots.map((bot, idx) => (
+                    <div key={bot.id} className={!showAllBots && idx >= 3 ? 'hidden md:block' : ''}>
+                      <BotCard bot={bot} />
+                    </div>
+                  ))}
+                </div>
+                {bots.length > 3 && (
+                  <div className="mt-5 text-center md:hidden">
+                    <button
+                      type="button"
+                      onClick={() => setShowAllBots((v) => !v)}
+                      className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-ocean-600 text-white text-xs font-bold shadow-sm hover:bg-ocean-700 transition-colors"
+                    >
+                      {showAllBots ? collapseText : `${viewAllText} (${bots.length})`}
+                    </button>
+                  </div>
+                )}
+              </>
             ) : (
               <div className="text-center py-14 bg-white rounded-2xl border border-slate-200">
                 <p className="text-slate-500 text-sm">{t.home.botsEmpty}</p>
@@ -400,11 +422,29 @@ export function HomeClient({
             </div>
 
             {indicators.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {indicators.map((indicator) => (
-                  <IndicatorCard key={indicator.id} indicator={indicator} />
-                ))}
-              </div>
+              <>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {indicators.map((indicator, idx) => (
+                    <div
+                      key={indicator.id}
+                      className={!showAllIndicators && idx >= 3 ? 'hidden md:block' : ''}
+                    >
+                      <IndicatorCard indicator={indicator} />
+                    </div>
+                  ))}
+                </div>
+                {indicators.length > 3 && (
+                  <div className="mt-5 text-center md:hidden">
+                    <button
+                      type="button"
+                      onClick={() => setShowAllIndicators((v) => !v)}
+                      className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold shadow-sm hover:bg-indigo-700 transition-colors"
+                    >
+                      {showAllIndicators ? collapseText : `${viewAllText} (${indicators.length})`}
+                    </button>
+                  </div>
+                )}
+              </>
             ) : (
               <div className="text-center py-14 bg-white rounded-2xl border border-slate-200">
                 <p className="text-slate-500 text-sm">{t.home.indEmpty}</p>
@@ -475,11 +515,29 @@ export function HomeClient({
             </div>
 
             {signals.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {signals.map((signal) => (
-                  <SignalCard key={signal.id} signal={signal} />
-                ))}
-              </div>
+              <>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {signals.map((signal, idx) => (
+                    <div
+                      key={signal.id}
+                      className={!showAllSignals && idx >= 3 ? 'hidden md:block' : ''}
+                    >
+                      <SignalCard signal={signal} />
+                    </div>
+                  ))}
+                </div>
+                {signals.length > 3 && (
+                  <div className="mt-5 text-center md:hidden">
+                    <button
+                      type="button"
+                      onClick={() => setShowAllSignals((v) => !v)}
+                      className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-sm hover:bg-emerald-700 transition-colors"
+                    >
+                      {showAllSignals ? collapseText : `${viewAllText} (${signals.length})`}
+                    </button>
+                  </div>
+                )}
+              </>
             ) : (
               <div className="text-center py-14 bg-white rounded-2xl border border-slate-200">
                 <p className="text-slate-500 text-sm">{t.home.sigEmpty}</p>

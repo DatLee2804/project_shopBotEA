@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { Bot } from '@/types';
 import { Badge } from './ui/Badge';
 import { useLanguage } from './LanguageProvider';
@@ -19,10 +20,13 @@ export function BotCard({ bot }: BotCardProps) {
       {/* Thumbnail */}
       <div className="relative h-44 w-full bg-gradient-to-tr from-slate-100 to-ocean-50 overflow-hidden">
         {bot.thumbnailUrl ? (
-          <img
+          <Image
             src={bot.thumbnailUrl}
             alt={bot.title}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+            fill
+            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+            loading="lazy"
+            className="object-cover group-hover:scale-105 transition-transform duration-500"
           />
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center text-ocean-600/40">
@@ -33,13 +37,13 @@ export function BotCard({ bot }: BotCardProps) {
 
         {/* Platform Badge Overlay */}
         <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
-          <span className="inline-flex items-center gap-1 bg-ocean-600/95 backdrop-blur-md text-white text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full shadow-sm">
+          <span className="inline-flex items-center gap-1 bg-ocean-600/95 backdrop-blur-md text-white text-xs font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full shadow-sm">
             <BotIcon className="w-3 h-3" />
             Bot EA
           </span>
           <Badge platform={bot.platform} />
           {bot.version && (
-            <span className="bg-black/60 backdrop-blur-md text-white text-[11px] font-mono px-2 py-0.5 rounded-full">
+            <span className="bg-black/60 backdrop-blur-md text-white text-xs font-mono px-2 py-0.5 rounded-full">
               v{bot.version}
             </span>
           )}
@@ -86,21 +90,21 @@ export function BotCard({ bot }: BotCardProps) {
           {/* Backtest Metrics Box */}
           <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-100 mb-4">
             <div className="flex flex-col items-center justify-center text-center">
-              <span className="text-[10px] uppercase font-bold text-slate-400">Win Rate</span>
+              <span className="text-xs uppercase font-bold text-slate-400">Win Rate</span>
               <span className="text-xs font-extrabold text-profit mt-0.5">
                 {bot.winRate > 0 ? `${bot.winRate}%` : 'N/A'}
               </span>
             </div>
 
             <div className="flex flex-col items-center justify-center text-center border-x border-slate-200">
-              <span className="text-[10px] uppercase font-bold text-slate-400">Drawdown</span>
+              <span className="text-xs uppercase font-bold text-slate-400">Drawdown</span>
               <span className="text-xs font-extrabold text-drawdown mt-0.5">
                 {bot.maxDrawdown > 0 ? `${bot.maxDrawdown}%` : 'N/A'}
               </span>
             </div>
 
             <div className="flex flex-col items-center justify-center text-center">
-              <span className="text-[10px] uppercase font-bold text-slate-400">Profit Fac</span>
+              <span className="text-xs uppercase font-bold text-slate-400">Profit Fac</span>
               <span className="text-xs font-extrabold text-slate-700 mt-0.5">
                 {bot.profitFactor > 0 ? bot.profitFactor : 'N/A'}
               </span>
@@ -110,7 +114,7 @@ export function BotCard({ bot }: BotCardProps) {
           {/* Price & CTA */}
           <div className="flex items-center justify-between pt-2 border-t border-slate-100">
             <div>
-              <span className="text-[10px] text-slate-400 font-medium block">
+              <span className="text-xs text-slate-400 font-medium block">
                 {Number(bot.price) === 0 ? t.card.ownPrice : t.card.buyOrRent}
               </span>
               <div className="flex items-baseline gap-1.5">
@@ -118,7 +122,7 @@ export function BotCard({ bot }: BotCardProps) {
                   {Number(bot.price) === 0 ? t.detail.freeLabel : formatCurrency(bot.price)}
                 </span>
                 {Number(bot.price) > 0 && (
-                  <span className="text-[10px] text-slate-400 font-medium">
+                  <span className="text-xs text-slate-400 font-medium">
                     ({t.card.rentFrom} {formatCurrency(Math.round(Number(bot.price) * 0.28))}{t.card.perMonth})
                   </span>
                 )}
