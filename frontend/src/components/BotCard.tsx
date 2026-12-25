@@ -26,6 +26,7 @@ export function BotCard({ bot }: BotCardProps) {
             fill
             sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
             loading="lazy"
+            unoptimized={bot.thumbnailUrl.startsWith('data:')}
             className="object-cover group-hover:scale-105 transition-transform duration-500"
           />
         ) : (
@@ -104,9 +105,9 @@ export function BotCard({ bot }: BotCardProps) {
             </div>
 
             <div className="flex flex-col items-center justify-center text-center">
-              <span className="text-xs uppercase font-bold text-slate-400">Profit Fac</span>
+              <span className="text-xs uppercase font-bold text-slate-400">Profit</span>
               <span className="text-xs font-extrabold text-slate-700 mt-0.5">
-                {bot.profitFactor > 0 ? bot.profitFactor : 'N/A'}
+                {bot.profitFactor > 0 ? `${bot.profitFactor}%` : 'N/A'}
               </span>
             </div>
           </div>

@@ -388,8 +388,8 @@ export function ProductDetailTabs({
                 <p className="text-base font-black text-slate-900 mt-0.5">{bot.maxDrawdown}%</p>
               </div>
               <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
-                <p className="text-slate-500 font-semibold">Profit Factor</p>
-                <p className="text-base font-black text-slate-900 mt-0.5">{bot.profitFactor}</p>
+                <p className="text-slate-500 font-semibold">Profit</p>
+                <p className="text-base font-black text-slate-900 mt-0.5">{bot.profitFactor}%</p>
               </div>
               <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
                 <p className="text-slate-500 font-semibold">Vốn tối thiểu</p>

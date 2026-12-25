@@ -1,5 +1,6 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { json, urlencoded } from 'express';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 
 export function buildAllowedOrigins(): string[] {
@@ -18,6 +19,8 @@ export function buildAllowedOrigins(): string[] {
 }
 
 export function configureApp(app: INestApplication): void {
+  app.use(json({ limit: '2mb' }));
+  app.use(urlencoded({ extended: true, limit: '2mb' }));
   app.setGlobalPrefix('api/v1');
 
   app.useGlobalPipes(

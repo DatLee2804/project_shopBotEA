@@ -90,7 +90,56 @@ export function ProductFormBuilder({
   const [thumbnailUrl, setThumbnailUrl] = useState(
     editingItem?.thumbnailUrl || DEFAULT_THUMBS[productType],
   );
+  const [thumbnailUploadInfo, setThumbnailUploadInfo] = useState<string | null>(null);
+  const [thumbnailError, setThumbnailError] = useState<string | null>(null);
+  const thumbnailFileRef = useRef<HTMLInputElement>(null);
   const [verifyUrl, setVerifyUrl] = useState(editingItem?.verifyUrl || '');
+
+  const handleLocalThumbnailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setThumbnailError(null);
+
+    if (!file.type.startsWith('image/')) {
+      setThumbnailError('Vui lòng chọn file ảnh hợp lệ (PNG, JPG, WebP...).');
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      setThumbnailError('Ảnh gốc quá lớn (tối đa 10MB).');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new window.Image();
+      img.onload = () => {
+        const maxWidth = 960;
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          setThumbnailError('Không thể xử lý ảnh trên trình duyệt này.');
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.82);
+        const approxKb = Math.round((compressedDataUrl.length * 3) / 4 / 1024);
+        setThumbnailUrl(compressedDataUrl);
+        setThumbnailUploadInfo(`${file.name} (~${approxKb} KB)`);
+      };
+      img.onerror = () => {
+        setThumbnailError('Không thể đọc file ảnh này. Vui lòng thử ảnh khác.');
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.onerror = () => {
+      setThumbnailError('Đọc file ảnh thất bại.');
+    };
+    reader.readAsDataURL(file);
+  };
   const [mainFileName, setMainFileName] = useState('');
   const [demoFileName, setDemoFileName] = useState('');
   const [mainFile, setMainFile] = useState<File | null>(null);
@@ -450,18 +499,53 @@ export function ProductFormBuilder({
                 </div>
               </div>
 
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-bold text-slate-700 uppercase mb-1 flex items-center gap-1.5">
-                  <ImageIcon className="w-3.5 h-3.5 text-slate-400" />
-                  Đường dẫn Ảnh bìa (Thumbnail URL)
-                </label>
+              <div className="sm:col-span-2 space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <label className="text-xs font-bold text-slate-700 uppercase flex items-center gap-1.5">
+                    <ImageIcon className="w-3.5 h-3.5 text-slate-400" />
+                    Ảnh bìa sản phẩm (Dán link hoặc Tải từ máy)
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      ref={thumbnailFileRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      className="hidden"
+                      onChange={handleLocalThumbnailChange}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => thumbnailFileRef.current?.click()}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-ocean-50 hover:bg-ocean-100 text-ocean-700 border border-ocean-200 text-xs font-bold transition-colors"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      Tải ảnh từ máy
+                    </button>
+                  </div>
+                </div>
                 <input
-                  type="url"
-                  value={thumbnailUrl}
-                  onChange={(e) => setThumbnailUrl(e.target.value)}
-                  placeholder="https://images.unsplash.com/..."
+                  type="text"
+                  value={thumbnailUrl.startsWith('data:') ? '' : thumbnailUrl}
+                  onChange={(e) => {
+                    setThumbnailUploadInfo(null);
+                    setThumbnailError(null);
+                    setThumbnailUrl(e.target.value);
+                  }}
+                  placeholder={
+                    thumbnailUrl.startsWith('data:')
+                      ? 'Đã tải ảnh từ máy tính (hoặc dán link ảnh https://... để thay thế)'
+                      : 'https://images.unsplash.com/...'
+                  }
                   className="w-full px-3.5 py-2 text-xs font-mono bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-ocean-600"
                 />
+                {thumbnailUploadInfo && (
+                  <p className="text-xs text-emerald-700 font-semibold">
+                    ✓ Đã chọn ảnh từ máy: {thumbnailUploadInfo}
+                  </p>
+                )}
+                {thumbnailError && (
+                  <p className="text-xs text-rose-600 font-semibold">{thumbnailError}</p>
+                )}
               </div>
             </div>
           </div>
@@ -511,11 +595,11 @@ export function ProductFormBuilder({
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-ocean-900 uppercase mb-1">
-                    Profit Factor
+                    Profit (%)
                   </label>
                   <input
                     type="number"
-                    step="0.01"
+                    step="0.1"
                     value={profitFactor}
                     onChange={(e) => setProfitFactor(e.target.value)}
                     className="w-full px-3 py-2 text-sm font-bold bg-white border border-ocean-200 rounded-xl"
