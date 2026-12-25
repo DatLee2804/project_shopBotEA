@@ -1,16 +1,17 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/useAuthStore';
+import { authApi } from '@/lib/api-client';
 import {
   KeyRound,
   ShieldCheck,
   Compass,
   LogOut,
   ChevronRight,
-  Package,
+  Loader2,
 } from 'lucide-react';
 
 export default function DashboardLayout({
@@ -19,12 +20,76 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const { user, logout } = useAuthStore();
+  const router = useRouter();
+  const { user, accessToken, updateUser, logout } = useAuthStore();
+  const [authReady, setAuthReady] = useState(false);
 
-  const isAdmin = user?.role === 'ADMIN';
+  const isAdminRoute = Boolean(pathname?.startsWith('/dashboard/admin'));
 
-  // Trang /dashboard/admin có thanh điều hướng 7 mục riêng biệt toàn màn hình
-  if (pathname?.startsWith('/dashboard/admin')) {
+  useEffect(() => {
+    let active = true;
+
+    async function verifySession() {
+      const token =
+        accessToken ||
+        (typeof window !== 'undefined'
+          ? localStorage.getItem('oceanea_access_token')
+          : null);
+
+      if (!token || token.startsWith('demo-')) {
+        logout();
+        router.replace('/login');
+        return;
+      }
+
+      try {
+        const res = await authApi.getMe();
+        if (!active) return;
+
+        if (!res.data.success || !res.data.data) {
+          logout();
+          router.replace('/login');
+          return;
+        }
+
+        const freshUser = res.data.data;
+        updateUser(freshUser);
+
+        if (isAdminRoute && freshUser.role !== 'ADMIN') {
+          router.replace('/dashboard/licenses');
+          return;
+        }
+
+        setAuthReady(true);
+      } catch {
+        if (!active) return;
+        logout();
+        router.replace('/login');
+      }
+    }
+
+    setAuthReady(false);
+    verifySession();
+
+    return () => {
+      active = false;
+    };
+  }, [accessToken, isAdminRoute, logout, router, updateUser]);
+
+  // Không hiện bất kỳ nội dung quản trị/dashboard nào trước khi kiểm tra xong
+  if (!authReady || !user || (isAdminRoute && user.role !== 'ADMIN')) {
+    return (
+      <div className="min-h-[calc(100vh-4rem)] bg-canvas flex flex-col items-center justify-center gap-3 p-6">
+        <Loader2 className="w-8 h-8 text-ocean-600 animate-spin" />
+        <p className="text-sm font-medium text-slate-500">Đang xác thực phiên đăng nhập...</p>
+      </div>
+    );
+  }
+
+  const isAdmin = user.role === 'ADMIN';
+
+  // Trang /dashboard/admin có thanh điều hướng riêng biệt toàn màn hình
+  if (isAdminRoute) {
     return <div className="min-h-[calc(100vh-4rem)] bg-canvas">{children}</div>;
   }
 
@@ -71,13 +136,13 @@ export default function DashboardLayout({
               >
                 <div className="flex items-center gap-3">
                   <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center text-lg font-black">
-                    {user?.fullName?.[0]?.toUpperCase() || 'U'}
+                    {user.fullName?.[0]?.toUpperCase() || 'U'}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="font-bold text-sm truncate">{user?.fullName || 'Khách hàng'}</p>
-                    <p className="text-xs text-slate-200 truncate">{user?.email || ''}</p>
+                    <p className="font-bold text-sm truncate">{user.fullName || 'Khách hàng'}</p>
+                    <p className="text-xs text-slate-200 truncate">{user.email || ''}</p>
                     <span className="inline-block mt-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-white/20 backdrop-blur-sm">
-                      {isAdmin ? '👑 Quản trị viên' : 'Khách hàng'}
+                      {isAdmin ? 'Quản trị viên' : 'Khách hàng'}
                     </span>
                   </div>
                 </div>
@@ -118,7 +183,10 @@ export default function DashboardLayout({
                   </Link>
 
                   <button
-                    onClick={logout}
+                    onClick={() => {
+                      logout();
+                      router.replace('/login');
+                    }}
                     className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-rose-600 hover:bg-rose-50 transition-colors"
                   >
                     <LogOut className="w-4 h-4" />

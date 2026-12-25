@@ -26,9 +26,21 @@ export const useAuthStore = create<AuthState>((set) => {
       const storedAccessToken = localStorage.getItem('oceanea_access_token');
       const storedRefreshToken = localStorage.getItem('oceanea_refresh_token');
 
-      if (storedUser) initialUser = JSON.parse(storedUser);
-      if (storedAccessToken) initialAccessToken = storedAccessToken;
-      if (storedRefreshToken) initialRefreshToken = storedRefreshToken;
+      const parsedUser: User | null = storedUser ? JSON.parse(storedUser) : null;
+      const isLegacyDemoSession =
+        Boolean(storedAccessToken?.startsWith('demo-')) ||
+        Boolean(storedRefreshToken?.startsWith('demo-')) ||
+        Boolean(parsedUser?.id?.startsWith('demo-'));
+
+      if (isLegacyDemoSession) {
+        localStorage.removeItem('oceanea_user');
+        localStorage.removeItem('oceanea_access_token');
+        localStorage.removeItem('oceanea_refresh_token');
+      } else {
+        if (parsedUser) initialUser = parsedUser;
+        if (storedAccessToken) initialAccessToken = storedAccessToken;
+        if (storedRefreshToken) initialRefreshToken = storedRefreshToken;
+      }
     } catch (e) {
       console.error('Failed to load auth from localStorage', e);
     }

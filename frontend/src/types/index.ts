@@ -147,14 +147,23 @@ export interface Order {
   botId?: string | null;
   indicatorId?: string | null;
   signalId?: string | null;
+  plan?: 'MONTHLY_1' | 'MONTHLY_3' | 'YEARLY_1' | 'LIFETIME' | null;
+  durationMonths?: number | null;
   amount: number | string;
   status: OrderStatus;
   paymentMethod: string;
   transactionId?: string | null;
   createdAt: string;
+  user?: { id: string; fullName: string; email: string };
   bot?: Bot;
   indicator?: Indicator;
   signal?: Signal;
+  license?: {
+    id: string;
+    licenseKey: string;
+    isActive: boolean;
+    expiresAt?: string | null;
+  } | null;
 }
 
 export interface License {

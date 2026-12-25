@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { authApi } from '@/lib/api-client';
@@ -8,16 +8,25 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { useLanguage } from '@/components/LanguageProvider';
 import { Button } from '@/components/ui/Button';
 import { Toast } from '@/components/ui/Toast';
-import { Compass, Lock, Mail, ArrowRight } from 'lucide-react';
+import { Lock, Mail, ArrowRight } from 'lucide-react';
 
 export default function LoginPage() {
   const router = useRouter();
-  const { setAuth } = useAuthStore();
+  const { setAuth, logout } = useAuthStore();
   const { t } = useLanguage();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Xóa mọi phiên demo cũ nếu còn lưu trong trình duyệt
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const token = localStorage.getItem('oceanea_access_token');
+    if (token?.startsWith('demo-')) {
+      logout();
+    }
+  }, [logout]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,73 +43,21 @@ export default function LoginPage() {
         if (user.role === 'ADMIN') {
           router.push('/dashboard/admin');
         } else {
-          router.push('/');
+          router.push('/dashboard/licenses');
         }
       } else {
         setErrorMsg(res.data.message || 'Đăng nhập không thành công');
       }
     } catch (err: any) {
-      const status = err.response?.status;
-      const errorCode = err.response?.data?.errorCode;
-      const isDbOrNetworkOffline =
-        !err.response ||
-        status === 503 ||
-        status === 500 ||
-        errorCode === 'DB_OFFLINE';
-
-      // Cho phép đăng nhập ngay tài khoản mẫu để test UI Dashboard kể cả khi Backend/DB đang offline
-      const isSimpleAdmin =
-        (normalizedEmail === 'admin' || normalizedEmail === 'amdin') &&
-        password === '123456';
-      const isStandardAdmin =
-        normalizedEmail === 'admin@oceanea.com' && password === 'Password@123';
-      const isDemoBuyer =
-        normalizedEmail === 'trader@oceanea.com' && password === 'Password@123';
-
-      if (isDbOrNetworkOffline) {
-        if (isSimpleAdmin || isStandardAdmin) {
-          const demoAdmin = {
-            id: 'demo-admin-oceanea',
-            email: normalizedEmail,
-            fullName: 'OceanEA Official Admin',
-            role: 'ADMIN' as const,
-            balance: 18490,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-          };
-          setAuth(demoAdmin, 'demo-admin-access-token', 'demo-admin-refresh-token');
-          router.push('/dashboard/admin');
-          return;
-        }
-
-        if (isDemoBuyer) {
-          const demoBuyer = {
-            id: 'demo-trader-oceanea',
-            email: 'trader@oceanea.com',
-            fullName: 'John Trader',
-            role: 'BUYER' as const,
-            balance: 500,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-          };
-          setAuth(demoBuyer, 'demo-trader-access-token', 'demo-trader-refresh-token');
-          router.push('/dashboard/licenses');
-          return;
-        }
-      }
-
       const msg =
-        err.response?.data?.message || 'Email hoặc mật khẩu không chính xác';
-      setErrorMsg(msg);
+        err.response?.data?.message ||
+        (!err.response
+          ? 'Không thể kết nối máy chủ. Vui lòng thử lại sau.'
+          : 'Email hoặc mật khẩu không chính xác');
+      setErrorMsg(Array.isArray(msg) ? msg.join(', ') : msg);
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const fillTestAccount = (accEmail: string, accPass = 'Password@123') => {
-    setEmail(accEmail);
-    setPassword(accPass);
-    setErrorMsg(null);
   };
 
   return (
@@ -128,23 +85,27 @@ export default function LoginPage() {
             <div className="relative">
               <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
               <input
-                type="text"
+                type="email"
                 required
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin hoặc trader@oceanea.com"
+                placeholder="your@email.com"
                 className="w-full pl-9 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-ocean-600 focus:border-transparent transition-all"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">{t.auth.password}</label>
+            <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+              {t.auth.password}
+            </label>
             <div className="relative">
               <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
               <input
                 type="password"
                 required
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
@@ -158,29 +119,6 @@ export default function LoginPage() {
             <ArrowRight className="w-4 h-4 ml-1" />
           </Button>
         </form>
-
-        {/* Quick test account buttons */}
-        <div className="mt-6 pt-6 border-t border-slate-100">
-          <p className="text-[11px] font-semibold text-slate-400 uppercase text-center mb-2">
-            Tài khoản mẫu để test nhanh:
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => fillTestAccount('trader@oceanea.com')}
-              className="px-3 py-2 bg-slate-100 hover:bg-ocean-50 hover:text-ocean-700 rounded-xl text-xs font-semibold text-slate-700 transition-colors text-center"
-            >
-              👤 Khách mua / thuê
-            </button>
-            <button
-              type="button"
-              onClick={() => fillTestAccount('admin', '123456')}
-              className="px-3 py-2 bg-amber-50 hover:bg-amber-100 hover:text-amber-800 rounded-xl text-xs font-semibold text-amber-700 transition-colors text-center border border-amber-200"
-            >
-              👑 Quản trị Admin
-            </button>
-          </div>
-        </div>
 
         <div className="mt-6 text-center">
           <p className="text-xs text-slate-500">

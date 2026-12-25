@@ -1,4 +1,13 @@
 /** @type {import('next').NextConfig} */
+if (
+  process.env.NODE_ENV === 'production' &&
+  !process.env.NEXT_PUBLIC_API_URL?.trim()
+) {
+  throw new Error(
+    'NEXT_PUBLIC_API_URL is required for production builds. Please set it in Vercel Environment Variables.',
+  );
+}
+
 const nextConfig = {
   reactStrictMode: true,
   experimental: {

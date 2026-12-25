@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { Platform, ProductType, ContactInquiry } from '@/types';
+import React, { useState, useEffect, useRef } from 'react';
+import Link from 'next/link';
+import { Platform, ProductType } from '@/types';
 import { Button } from '@/components/ui/Button';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { inquiriesApi } from '@/lib/api-client';
@@ -21,6 +22,8 @@ import {
   Headphones,
   Wallet,
   Clock,
+  AlertTriangle,
+  ExternalLink,
 } from 'lucide-react';
 
 interface PurchasePlanSidebarProps {
@@ -35,8 +38,6 @@ interface PurchasePlanSidebarProps {
   demoFileKey?: string | null;
   onToast: (msg: { type: 'success' | 'error'; message: string }) => void;
 }
-
-const LOCAL_INQUIRIES_KEY = 'oceanea_contact_inquiries';
 
 export function PurchasePlanSidebar({
   productType,
@@ -69,11 +70,16 @@ export function PurchasePlanSidebar({
   const [capitalRange, setCapitalRange] = useState('$500 - $2,000');
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const submittingRef = useRef(false);
   const [submittedRequest, setSubmittedRequest] = useState<{
     fullName: string;
     phone: string;
     rentalPlan: string;
   } | null>(null);
+
+  const supportTelegramUrl = process.env.NEXT_PUBLIC_SUPPORT_TELEGRAM_URL?.trim() || '';
+  const supportZaloUrl = process.env.NEXT_PUBLIC_SUPPORT_ZALO_URL?.trim() || '';
 
   useEffect(() => {
     if (user) {
@@ -100,24 +106,19 @@ export function PurchasePlanSidebar({
       ? 'focus:ring-indigo-600'
       : 'focus:ring-ocean-600';
 
-  const saveLocalInquiry = (item: ContactInquiry) => {
-    try {
-      const raw = localStorage.getItem(LOCAL_INQUIRIES_KEY);
-      const existing: ContactInquiry[] = raw ? JSON.parse(raw) : [];
-      localStorage.setItem(LOCAL_INQUIRIES_KEY, JSON.stringify([item, ...existing]));
-    } catch {
-      // Ignore storage quota errors
-    }
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingRef.current) return;
+
     if (!fullName.trim() || !phone.trim()) {
       onToast({ type: 'error', message: 'Vui lòng nhập Họ tên và Số điện thoại / Zalo!' });
       return;
     }
 
+    submittingRef.current = true;
     setSubmitting(true);
+    setSubmitError(null);
+
     const payload = {
       fullName: fullName.trim(),
       phone: phone.trim(),
@@ -133,30 +134,30 @@ export function PurchasePlanSidebar({
 
     try {
       const res = await inquiriesApi.create(payload);
-      if (res.data.success && res.data.data) {
-        saveLocalInquiry(res.data.data);
+      if (!res.data?.success) {
+        throw new Error(res.data?.message || 'Không thể gửi yêu cầu lúc này.');
       }
-    } catch {
-      // Fallback lưu local để test mượt cả khi Backend đang offline
-      saveLocalInquiry({
-        id: 'inq-' + Date.now(),
-        ...payload,
-        status: 'NEW',
-        createdAt: new Date().toISOString(),
+
+      setSubmittedRequest({
+        fullName: fullName.trim(),
+        phone: phone.trim(),
+        rentalPlan,
       });
+      onToast({
+        type: 'success',
+        message: `Đã gửi yêu cầu liên hệ thuê ${productLabel}! Chuyên viên AllBotHub sẽ liên hệ sớm nhất.`,
+      });
+    } catch (err: any) {
+      const serverMsg = err?.response?.data?.message;
+      const errText =
+        (Array.isArray(serverMsg) ? serverMsg.join(', ') : serverMsg) ||
+        'Không thể gửi yêu cầu tới máy chủ. Nội dung bạn nhập vẫn được giữ nguyên, vui lòng thử lại hoặc liên hệ trực tiếp qua Telegram/Zalo.';
+      setSubmitError(errText);
+      onToast({ type: 'error', message: errText });
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
-
-    setSubmittedRequest({
-      fullName: fullName.trim(),
-      phone: phone.trim(),
-      rentalPlan,
-    });
-    onToast({
-      type: 'success',
-      message: `Đã gửi yêu cầu liên hệ thuê ${productLabel}! Chuyên viên OceanEA sẽ liên hệ sớm nhất.`,
-    });
   };
 
   const handleDownloadDemo = () => {
@@ -233,6 +234,44 @@ export function PurchasePlanSidebar({
         ) : (
           /* Contact Rental Request Form */
           <form onSubmit={handleSubmit} className="space-y-3">
+            {submitError && (
+              <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-800 space-y-2">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 text-rose-600 flex-shrink-0 mt-0.5" />
+                  <span>{submitError}</span>
+                </div>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {supportTelegramUrl && (
+                    <a
+                      href={supportTelegramUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-600 text-white font-semibold hover:bg-sky-700"
+                    >
+                      Telegram <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                  {supportZaloUrl && (
+                    <a
+                      href={supportZaloUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700"
+                    >
+                      Zalo <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                  {!supportTelegramUrl && !supportZaloUrl && (
+                    <Link
+                      href="/community"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 text-white font-semibold hover:bg-slate-900"
+                    >
+                      Kênh hỗ trợ Telegram / Zalo <ExternalLink className="w-3 h-3" />
+                    </Link>
+                  )}
+                </div>
+              </div>
+            )}
             <div>
               <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
                 {t.sidebar.fullName}
@@ -369,6 +408,7 @@ export function PurchasePlanSidebar({
                 variant="primary"
                 size="lg"
                 isLoading={submitting}
+                disabled={submitting}
                 className={`w-full text-sm font-bold shadow-md ${ctaBtnStyle}`}
               >
                 <Send className="w-4 h-4" />

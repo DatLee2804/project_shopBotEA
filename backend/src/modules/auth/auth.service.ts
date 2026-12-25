@@ -36,6 +36,7 @@ export class AuthService {
         email: dto.email,
         password: hashedPassword,
         fullName: dto.fullName,
+        phone: dto.phone?.trim() || null,
       },
     });
 
@@ -49,7 +50,7 @@ export class AuthService {
           id: user.id,
           email: user.email,
           fullName: user.fullName,
-          phone: dto.phone || null,
+          phone: user.phone,
           role: user.role,
         },
         ...tokens,
@@ -88,6 +89,7 @@ export class AuthService {
           id: user.id,
           email: user.email,
           fullName: user.fullName,
+          phone: user.phone,
           role: user.role,
         },
         ...tokens,
@@ -144,6 +146,7 @@ export class AuthService {
         id: true,
         email: true,
         fullName: true,
+        phone: true,
         role: true,
         balance: true,
         createdAt: true,

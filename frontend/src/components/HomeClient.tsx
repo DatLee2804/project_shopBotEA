@@ -41,6 +41,7 @@ interface HomeClientProps {
   showBots: boolean;
   showIndicators: boolean;
   showSignals: boolean;
+  apiError?: boolean;
 }
 
 function buildCategoryHref(currentParams: HomeSearchParams, categoryValue: string): string {
@@ -80,6 +81,7 @@ export function HomeClient({
   showBots,
   showIndicators,
   showSignals,
+  apiError = false,
 }: HomeClientProps) {
   const { t } = useLanguage();
   const selectedCategory = searchParams.category || 'ALL';
@@ -105,6 +107,18 @@ export function HomeClient({
 
   return (
     <div className="min-h-screen">
+      {apiError && (
+        <div className="bg-rose-50 border-b border-rose-200 px-4 py-3 text-center text-sm text-rose-800">
+          Không thể tải dữ liệu sản phẩm từ máy chủ. Vui lòng thử tải lại trang sau ít phút.{' '}
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="underline font-bold ml-1 hover:text-rose-950"
+          >
+            Thử lại
+          </button>
+        </div>
+      )}
       {/* Hero Banner Section */}
       <section className="relative overflow-hidden bg-gradient-to-br from-slate-50 via-ocean-50/70 to-indigo-50/50 py-14 sm:py-20 border-b border-ocean-100/80">
         {/* Decorative ambient glows */}

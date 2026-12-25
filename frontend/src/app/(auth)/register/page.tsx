@@ -104,8 +104,11 @@ export default function RegisterPage() {
       setErrorMsg('Mật khẩu xác nhận không khớp');
       return;
     }
-    if (password.length < 8) {
-      setErrorMsg('Mật khẩu cần tối thiểu 8 ký tự');
+    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&]).{8,}$/;
+    if (!passwordRegex.test(password)) {
+      setErrorMsg(
+        'Mật khẩu phải có ít nhất 8 ký tự, gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt (@$!%*?&)',
+      );
       return;
     }
 
@@ -281,12 +284,17 @@ export default function RegisterPage() {
               <input
                 type="password"
                 required
+                minLength={8}
+                autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
                 className="w-full pl-9 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-ocean-600 focus:border-transparent transition-all"
               />
             </div>
+            <p className="text-[11px] text-slate-500 mt-1.5">
+              Tối thiểu 8 ký tự, bao gồm chữ hoa, chữ thường, số và ký tự đặc biệt (@$!%*?&).
+            </p>
           </div>
 
           <div>

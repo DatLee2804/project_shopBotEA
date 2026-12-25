@@ -18,11 +18,13 @@ import {
   ProductFormBuilder,
   ProductFormSubmitPayload,
 } from '@/components/admin/ProductFormBuilder';
+import {
+  AdminOrdersPanel,
+  ManualOrderPlan,
+  ManualOrderPrefill,
+} from '@/components/admin/AdminOrdersPanel';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import {
-  fallbackBots,
-  fallbackIndicators,
-  fallbackSignals,
   INDICATOR_CATEGORY_LABELS,
   SIGNAL_CATEGORY_LABELS,
   SIGNAL_RISK_LABELS,
@@ -68,6 +70,8 @@ import {
   Send,
   Wallet,
   Save,
+  Receipt,
+  AlertTriangle,
 } from 'lucide-react';
 
 type AdminSection =
@@ -76,108 +80,41 @@ type AdminSection =
   | 'INDICATORS'
   | 'SIGNALS'
   | 'INQUIRIES'
+  | 'ORDERS'
   | 'CUSTOMERS'
   | 'ADMIN_PROFILE';
 
-const demoInquiries: ContactInquiry[] = [
-  {
-    id: 'inq-demo-1',
-    fullName: 'Lê Minh Tuấn',
-    phone: '0909 888 234',
-    email: 'tuan.fx@gmail.com',
-    telegram: '@minhtuan_fx',
-    productType: 'BOT_EA',
-    productTitle: 'Marine PropFirm Challenge Passer',
-    rentalPlan: 'Thuê 3 Tháng',
-    capitalRange: 'Trên $10,000 / Quỹ PropFirm',
-    note: 'Mình đang thi quỹ FTMO 100k, cần hỗ trợ cài lên VPS Singapore.',
-    status: 'NEW',
-    createdAt: '2026-12-01T08:15:00Z',
-  },
-  {
-    id: 'inq-demo-2',
-    fullName: 'Trần Thu Hà',
-    phone: '0987 456 123',
-    email: 'ha.trader@gmail.com',
-    telegram: '@thuha_gold',
-    productType: 'SIGNAL',
-    productTitle: 'OceanAlpha Gold Institutional Live',
-    rentalPlan: 'Đăng ký Copy 1 Tháng',
-    capitalRange: '$500 - $2,000',
-    note: 'Tư vấn giúp mình tỷ lệ copy an toàn cho tài khoản $1,000 sàn Exness.',
-    status: 'CONTACTED',
-    createdAt: '2026-11-30T14:30:00Z',
-  },
-  {
-    id: 'inq-demo-3',
-    fullName: 'Phạm Quốc Khánh',
-    phone: '0912 345 678',
-    email: 'khanh.smc@gmail.com',
-    telegram: '@khanh_smc',
-    productType: 'INDICATOR',
-    productTitle: 'OceanSMC OrderBlock & FVG Matrix',
-    rentalPlan: 'Mua bản quyền vĩnh viễn',
-    capitalRange: '$2,000 - $10,000',
-    note: 'Cần hướng dẫn cài cảnh báo bắn thẳng về nhóm Telegram cá nhân.',
-    status: 'CLOSED',
-    createdAt: '2026-11-28T09:10:00Z',
-  },
-];
-
-const demoCustomers: User[] = [
-  {
-    id: 'cust-1',
-    email: 'trader@oceanea.com',
-    fullName: 'John Trader',
-    role: 'BUYER',
-    balance: 500,
-    createdAt: '2026-10-15T00:00:00Z',
-    updatedAt: '2026-11-12T00:00:00Z',
-  },
-  {
-    id: 'cust-2',
-    email: 'minh.trader@gmail.com',
-    fullName: 'Nguyễn Văn Minh',
-    role: 'BUYER',
-    balance: 249,
-    createdAt: '2026-11-01T00:00:00Z',
-    updatedAt: '2026-11-10T00:00:00Z',
-  },
-  {
-    id: 'cust-3',
-    email: 'long.invest@yahoo.com',
-    fullName: 'Trần Hoàng Long',
-    role: 'BUYER',
-    balance: 180,
-    createdAt: '2026-11-08T00:00:00Z',
-    updatedAt: '2026-11-15T00:00:00Z',
-  },
-  {
-    id: 'admin-1',
-    email: 'admin@oceanea.com',
-    fullName: 'OceanEA Official Team',
-    role: 'ADMIN',
-    balance: 18490,
-    createdAt: '2026-09-01T00:00:00Z',
-    updatedAt: '2026-12-01T00:00:00Z',
-  },
-];
+function inferPlanFromRentalLabel(label?: string): ManualOrderPlan {
+  const normalized = (label || '').toLowerCase();
+  if (normalized.includes('3 tháng') || normalized.includes('3 month')) return 'MONTHLY_3';
+  if (normalized.includes('1 năm') || normalized.includes('1 year')) return 'YEARLY_1';
+  if (
+    normalized.includes('vĩnh viễn') ||
+    normalized.includes('trọn đời') ||
+    normalized.includes('lifetime')
+  ) {
+    return 'LIFETIME';
+  }
+  return 'MONTHLY_1';
+}
 
 export default function AdminDashboardPage() {
   const router = useRouter();
   const { user, updateUser, logout } = useAuthStore();
 
   const [activeSection, setActiveSection] = useState<AdminSection>('OVERVIEW');
+  const [orderPrefill, setOrderPrefill] = useState<ManualOrderPrefill | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null,
   );
 
-  // Core Data States
-  const [bots, setBots] = useState<Bot[]>(fallbackBots);
-  const [indicators, setIndicators] = useState<Indicator[]>(fallbackIndicators);
-  const [signals, setSignals] = useState<Signal[]>(fallbackSignals);
-  const [inquiries, setInquiries] = useState<ContactInquiry[]>(demoInquiries);
-  const [usersList, setUsersList] = useState<User[]>(demoCustomers);
+  // Core Data States (chỉ dùng dữ liệu thật từ server)
+  const [bots, setBots] = useState<Bot[]>([]);
+  const [indicators, setIndicators] = useState<Indicator[]>([]);
+  const [signals, setSignals] = useState<Signal[]>([]);
+  const [inquiries, setInquiries] = useState<ContactInquiry[]>([]);
+  const [usersList, setUsersList] = useState<User[]>([]);
 
   // Form Builder States (inline right inside Bot Trading / Indicator / Signal sections)
   const [showBotForm, setShowBotForm] = useState(false);
@@ -194,11 +131,11 @@ export default function AdminDashboardPage() {
   const [inquiryFilter, setInquiryFilter] = useState<'ALL' | InquiryStatus>('ALL');
 
   // Admin Profile Settings State
-  const [adminFullName, setAdminFullName] = useState(user?.fullName || 'OceanEA Official Team');
-  const [adminHotline, setAdminHotline] = useState('0909 888 999');
-  const [adminTelegram, setAdminTelegram] = useState('@OceanEA_Support');
+  const [adminFullName, setAdminFullName] = useState(user?.fullName || 'AllBotHub Admin');
+  const [adminHotline, setAdminHotline] = useState('');
+  const [adminTelegram, setAdminTelegram] = useState('');
   const [adminCompanyNote, setAdminCompanyNote] = useState(
-    'Phòng Kỹ thuật & Tư vấn sản phẩm chính hãng OceanEA Official Store',
+    'Phòng Kỹ thuật & Tư vấn sản phẩm chính hãng AllBotHub Official Store',
   );
   const [savingProfile, setSavingProfile] = useState(false);
 
@@ -221,217 +158,191 @@ export default function AdminDashboardPage() {
   }, [user]);
 
   useEffect(() => {
-    botsApi
-      .getBots({ limit: 50 })
-      .then((res) => {
-        if (res.data.success && res.data.data?.length) setBots(res.data.data);
-      })
-      .catch(() => {});
+    let active = true;
+    async function loadAdminData() {
+      setLoadError(null);
+      const results = await Promise.allSettled([
+        botsApi.getBots({ limit: 100 }),
+        indicatorsApi.getIndicators({ limit: 100 }),
+        signalsApi.getSignals({ limit: 100 }),
+        inquiriesApi.getAll(),
+        usersApi.getAll(),
+      ]);
 
-    indicatorsApi
-      .getIndicators({ limit: 50 })
-      .then((res) => {
-        if (res.data.success && res.data.data?.length) setIndicators(res.data.data);
-      })
-      .catch(() => {});
+      if (!active) return;
 
-    signalsApi
-      .getSignals({ limit: 50 })
-      .then((res) => {
-        if (res.data.success && res.data.data?.length) setSignals(res.data.data);
-      })
-      .catch(() => {});
+      const failedLabels: string[] = [];
 
-    inquiriesApi
-      .getAll()
-      .then((res) => {
-        if (res.data.success && res.data.data?.length) {
-          setInquiries(res.data.data);
-        }
-      })
-      .catch(() => {
-        try {
-          const raw = localStorage.getItem('oceanea_contact_inquiries');
-          if (raw) {
-            const localItems: ContactInquiry[] = JSON.parse(raw);
-            if (localItems.length > 0) setInquiries([...localItems, ...demoInquiries]);
-          }
-        } catch {
-          // Ignore
-        }
-      });
+      if (results[0].status === 'fulfilled' && results[0].value.data.success) {
+        setBots(results[0].value.data.data || []);
+      } else {
+        failedLabels.push('Bot EA');
+      }
 
-    usersApi
-      .getAll()
-      .then((res) => {
-        if (res.data.success && res.data.data?.length) setUsersList(res.data.data);
-      })
-      .catch(() => {});
+      if (results[1].status === 'fulfilled' && results[1].value.data.success) {
+        setIndicators(results[1].value.data.data || []);
+      } else {
+        failedLabels.push('Indicator');
+      }
+
+      if (results[2].status === 'fulfilled' && results[2].value.data.success) {
+        setSignals(results[2].value.data.data || []);
+      } else {
+        failedLabels.push('Signal');
+      }
+
+      if (results[3].status === 'fulfilled' && results[3].value.data.success) {
+        setInquiries(results[3].value.data.data || []);
+      } else {
+        failedLabels.push('Liên hệ');
+      }
+
+      if (results[4].status === 'fulfilled' && results[4].value.data.success) {
+        setUsersList(results[4].value.data.data || []);
+      } else {
+        failedLabels.push('Khách hàng');
+      }
+
+      if (failedLabels.length > 0) {
+        setLoadError(`Không thể tải dữ liệu thật từ máy chủ cho: ${failedLabels.join(', ')}.`);
+      }
+    }
+
+    loadAdminData();
+    return () => {
+      active = false;
+    };
   }, []);
 
-  // Unified Create / Update Handler for ProductFormBuilder
+  // Unified Create / Update Handler for ProductFormBuilder (chỉ cập nhật UI khi server thành công)
   const handleProductFormSubmit = async ({
     productType,
     editingId,
     data,
   }: ProductFormSubmitPayload) => {
-    const slug = String(data.title || 'san-pham')
-      .toLowerCase()
-      .trim()
-      .replace(/[^a-z0-9\s-]/g, '')
-      .replace(/\s+/g, '-');
-
-    if (productType === 'BOT_EA') {
-      if (editingId) {
-        try {
-          await botsApi.updateBot(editingId, data);
-        } catch {
-          // Fallback local state when offline
-        }
-        setBots((prev) =>
-          prev.map((b) =>
-            b.id === editingId ? { ...b, ...data, updatedAt: new Date().toISOString() } : b,
-          ),
-        );
-        setToastMsg({ type: 'success', message: `Đã cập nhật Bot Trading "${data.title}"!` });
-      } else {
-        let created: Bot | null = null;
-        try {
+    try {
+      if (productType === 'BOT_EA') {
+        if (editingId) {
+          const res = await botsApi.updateBot(editingId, data);
+          if (!res.data.success || !res.data.data) throw new Error('Cập nhật Bot thất bại');
+          setBots((prev) => prev.map((b) => (b.id === editingId ? res.data.data : b)));
+          setToastMsg({ type: 'success', message: `Đã cập nhật Bot Trading "${data.title}"!` });
+        } else {
           const res = await botsApi.createBot(data);
-          if (res.data.success && res.data.data) created = res.data.data;
-        } catch {
-          // Fallback local state when offline
+          if (!res.data.success || !res.data.data) throw new Error('Tạo Bot thất bại');
+          setBots((prev) => [res.data.data, ...prev]);
+          setToastMsg({ type: 'success', message: `Đã đăng Bot Trading "${data.title}" thành công!` });
         }
-        const newBot: Bot = created || {
-          id: 'bot-' + Date.now(),
-          slug,
-          ...(data as any),
-          status: 'APPROVED',
-          sellerId: 'company',
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        };
-        setBots((prev) => [newBot, ...prev]);
-        setToastMsg({ type: 'success', message: `Đã đăng Bot Trading "${data.title}" thành công!` });
-      }
-      setShowBotForm(false);
-      setEditingBot(null);
-    } else if (productType === 'INDICATOR') {
-      if (editingId) {
-        try {
-          await indicatorsApi.updateIndicator(editingId, data);
-        } catch {
-          // Fallback
-        }
-        setIndicators((prev) =>
-          prev.map((i) =>
-            i.id === editingId ? { ...i, ...data, updatedAt: new Date().toISOString() } : i,
-          ),
-        );
-        setToastMsg({ type: 'success', message: `Đã cập nhật Indicator "${data.title}"!` });
-      } else {
-        let created: Indicator | null = null;
-        try {
+        setShowBotForm(false);
+        setEditingBot(null);
+      } else if (productType === 'INDICATOR') {
+        if (editingId) {
+          const res = await indicatorsApi.updateIndicator(editingId, data);
+          if (!res.data.success || !res.data.data) throw new Error('Cập nhật Indicator thất bại');
+          setIndicators((prev) => prev.map((i) => (i.id === editingId ? res.data.data : i)));
+          setToastMsg({ type: 'success', message: `Đã cập nhật Indicator "${data.title}"!` });
+        } else {
           const res = await indicatorsApi.createIndicator(data);
-          if (res.data.success && res.data.data) created = res.data.data;
-        } catch {
-          // Fallback
+          if (!res.data.success || !res.data.data) throw new Error('Tạo Indicator thất bại');
+          setIndicators((prev) => [res.data.data, ...prev]);
+          setToastMsg({ type: 'success', message: `Đã đăng Indicator "${data.title}" thành công!` });
         }
-        const newInd: Indicator = created || {
-          id: 'ind-' + Date.now(),
-          slug,
-          ...(data as any),
-          status: 'APPROVED',
-          sellerId: 'company',
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        };
-        setIndicators((prev) => [newInd, ...prev]);
-        setToastMsg({ type: 'success', message: `Đã đăng Indicator "${data.title}" thành công!` });
-      }
-      setShowIndicatorForm(false);
-      setEditingIndicator(null);
-    } else if (productType === 'SIGNAL') {
-      if (editingId) {
-        try {
-          await signalsApi.updateSignal(editingId, data);
-        } catch {
-          // Fallback
-        }
-        setSignals((prev) =>
-          prev.map((s) =>
-            s.id === editingId ? { ...s, ...data, updatedAt: new Date().toISOString() } : s,
-          ),
-        );
-        setToastMsg({ type: 'success', message: `Đã cập nhật Signal "${data.title}"!` });
-      } else {
-        let created: Signal | null = null;
-        try {
+        setShowIndicatorForm(false);
+        setEditingIndicator(null);
+      } else if (productType === 'SIGNAL') {
+        if (editingId) {
+          const res = await signalsApi.updateSignal(editingId, data);
+          if (!res.data.success || !res.data.data) throw new Error('Cập nhật Signal thất bại');
+          setSignals((prev) => prev.map((s) => (s.id === editingId ? res.data.data : s)));
+          setToastMsg({ type: 'success', message: `Đã cập nhật Signal "${data.title}"!` });
+        } else {
           const res = await signalsApi.createSignal(data);
-          if (res.data.success && res.data.data) created = res.data.data;
-        } catch {
-          // Fallback
+          if (!res.data.success || !res.data.data) throw new Error('Tạo Signal thất bại');
+          setSignals((prev) => [res.data.data, ...prev]);
+          setToastMsg({ type: 'success', message: `Đã đăng kênh Signal "${data.title}" thành công!` });
         }
-        const newSig: Signal = created || {
-          id: 'sig-' + Date.now(),
-          slug,
-          ...(data as any),
-          status: 'APPROVED',
-          sellerId: 'company',
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        };
-        setSignals((prev) => [newSig, ...prev]);
-        setToastMsg({ type: 'success', message: `Đã đăng kênh Signal "${data.title}" thành công!` });
+        setShowSignalForm(false);
+        setEditingSignal(null);
       }
-      setShowSignalForm(false);
-      setEditingSignal(null);
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || 'Lưu sản phẩm thất bại.';
+      setToastMsg({ type: 'error', message: Array.isArray(msg) ? msg.join(', ') : msg });
     }
   };
 
-  // Delete Handlers
+  // Delete Handlers (chỉ cập nhật UI khi server thành công)
   const handleDeleteBot = async (bot: Bot) => {
     if (!window.confirm(`Xóa Bot Trading "${bot.title}"?`)) return;
     try {
-      await botsApi.deleteBot(bot.id);
-    } catch {}
-    setBots((prev) => prev.filter((b) => b.id !== bot.id));
-    setToastMsg({ type: 'success', message: `Đã xóa Bot "${bot.title}"!` });
+      const res = await botsApi.deleteBot(bot.id);
+      if (!res.data.success) throw new Error('Xóa Bot thất bại');
+      setBots((prev) => prev.filter((b) => b.id !== bot.id));
+      setToastMsg({ type: 'success', message: `Đã xóa Bot "${bot.title}"!` });
+    } catch (err: any) {
+      setToastMsg({
+        type: 'error',
+        message: err?.response?.data?.message || 'Không thể xóa Bot. Vui lòng thử lại.',
+      });
+    }
   };
 
   const handleDeleteIndicator = async (ind: Indicator) => {
     if (!window.confirm(`Xóa Indicator "${ind.title}"?`)) return;
     try {
-      await indicatorsApi.deleteIndicator(ind.id);
-    } catch {}
-    setIndicators((prev) => prev.filter((i) => i.id !== ind.id));
-    setToastMsg({ type: 'success', message: `Đã xóa Indicator "${ind.title}"!` });
+      const res = await indicatorsApi.deleteIndicator(ind.id);
+      if (!res.data.success) throw new Error('Xóa Indicator thất bại');
+      setIndicators((prev) => prev.filter((i) => i.id !== ind.id));
+      setToastMsg({ type: 'success', message: `Đã xóa Indicator "${ind.title}"!` });
+    } catch (err: any) {
+      setToastMsg({
+        type: 'error',
+        message: err?.response?.data?.message || 'Không thể xóa Indicator. Vui lòng thử lại.',
+      });
+    }
   };
 
   const handleDeleteSignal = async (sig: Signal) => {
     if (!window.confirm(`Xóa kênh Signal "${sig.title}"?`)) return;
     try {
-      await signalsApi.deleteSignal(sig.id);
-    } catch {}
-    setSignals((prev) => prev.filter((s) => s.id !== sig.id));
-    setToastMsg({ type: 'success', message: `Đã xóa Signal "${sig.title}"!` });
+      const res = await signalsApi.deleteSignal(sig.id);
+      if (!res.data.success) throw new Error('Xóa Signal thất bại');
+      setSignals((prev) => prev.filter((s) => s.id !== sig.id));
+      setToastMsg({ type: 'success', message: `Đã xóa Signal "${sig.title}"!` });
+    } catch (err: any) {
+      setToastMsg({
+        type: 'error',
+        message: err?.response?.data?.message || 'Không thể xóa Signal. Vui lòng thử lại.',
+      });
+    }
   };
 
   const handleUpdateInquiryStatus = async (id: string, status: InquiryStatus) => {
     try {
-      await inquiriesApi.updateStatus(id, status);
-    } catch {}
-    setInquiries((prev) => prev.map((item) => (item.id === id ? { ...item, status } : item)));
-    setToastMsg({ type: 'success', message: 'Đã cập nhật trạng thái liên hệ!' });
+      const res = await inquiriesApi.updateStatus(id, status);
+      if (!res.data.success) throw new Error('Cập nhật trạng thái thất bại');
+      setInquiries((prev) => prev.map((item) => (item.id === id ? { ...item, status } : item)));
+      setToastMsg({ type: 'success', message: 'Đã cập nhật trạng thái liên hệ!' });
+    } catch (err: any) {
+      setToastMsg({
+        type: 'error',
+        message: err?.response?.data?.message || 'Không thể cập nhật trạng thái liên hệ.',
+      });
+    }
   };
 
   const handleDeleteInquiry = async (id: string) => {
     if (!window.confirm('Xóa yêu cầu liên hệ này?')) return;
     try {
-      await inquiriesApi.delete(id);
-    } catch {}
-    setInquiries((prev) => prev.filter((item) => item.id !== id));
-    setToastMsg({ type: 'success', message: 'Đã xóa yêu cầu liên hệ!' });
+      const res = await inquiriesApi.delete(id);
+      if (!res.data.success) throw new Error('Xóa yêu cầu thất bại');
+      setInquiries((prev) => prev.filter((item) => item.id !== id));
+      setToastMsg({ type: 'success', message: 'Đã xóa yêu cầu liên hệ!' });
+    } catch (err: any) {
+      setToastMsg({
+        type: 'error',
+        message: err?.response?.data?.message || 'Không thể xóa yêu cầu liên hệ.',
+      });
+    }
   };
 
   const handleDeleteCustomer = async (customer: User) => {
@@ -443,10 +354,16 @@ export default function AdminDashboardPage() {
       return;
     }
     try {
-      await usersApi.delete(customer.id);
-    } catch {}
-    setUsersList((prev) => prev.filter((u) => u.id !== customer.id));
-    setToastMsg({ type: 'success', message: `Đã xóa tài khoản ${customer.email}!` });
+      const res = await usersApi.delete(customer.id);
+      if (!res.data.success) throw new Error('Xóa tài khoản thất bại');
+      setUsersList((prev) => prev.filter((u) => u.id !== customer.id));
+      setToastMsg({ type: 'success', message: `Đã xóa tài khoản ${customer.email}!` });
+    } catch (err: any) {
+      setToastMsg({
+        type: 'error',
+        message: err?.response?.data?.message || 'Không thể xóa tài khoản khách hàng.',
+      });
+    }
   };
 
   const handleSaveAdminProfile = async (e: React.FormEvent) => {
@@ -454,17 +371,31 @@ export default function AdminDashboardPage() {
     setSavingProfile(true);
     try {
       const res = await usersApi.updateProfile({ fullName: adminFullName.trim() });
-      if (res.data.success && res.data.data && user) {
+      if (!res.data.success || !res.data.data) {
+        throw new Error('Cập nhật hồ sơ thất bại');
+      }
+      if (user) {
         updateUser({ fullName: res.data.data.fullName });
       }
-    } catch {
-      if (user) {
-        updateUser({ fullName: adminFullName.trim() });
-      }
+      setToastMsg({ type: 'success', message: 'Đã lưu cập nhật thông tin Admin thành công!' });
+    } catch (err: any) {
+      setToastMsg({
+        type: 'error',
+        message: err?.response?.data?.message || 'Không thể lưu thông tin Admin.',
+      });
     } finally {
       setSavingProfile(false);
     }
-    setToastMsg({ type: 'success', message: 'Đã lưu cập nhật thông tin Admin thành công!' });
+  };
+
+  const handleCreateOrderFromInquiry = (inq: ContactInquiry) => {
+    setOrderPrefill({
+      email: inq.email || '',
+      productType: inq.productType,
+      productId: inq.productId || undefined,
+      plan: inferPlanFromRentalLabel(inq.rentalPlan),
+    });
+    setActiveSection('ORDERS');
   };
 
   const newInquiriesCount = inquiries.filter((i) => i.status === 'NEW').length;
@@ -501,6 +432,12 @@ export default function AdminDashboardPage() {
       color: 'text-amber-600',
     },
     {
+      key: 'ORDERS',
+      label: 'Đơn hàng & License',
+      icon: Receipt,
+      color: 'text-emerald-600',
+    },
+    {
       key: 'CUSTOMERS',
       label: 'Thông tin khách hàng',
       icon: Users,
@@ -532,6 +469,13 @@ export default function AdminDashboardPage() {
       {toastMsg && (
         <div className="fixed top-20 right-4 z-50 max-w-sm">
           <Toast type={toastMsg.type} message={toastMsg.message} onClose={() => setToastMsg(null)} />
+        </div>
+      )}
+
+      {loadError && (
+        <div className="mb-4 rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-xs text-rose-800 flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 text-rose-600 flex-shrink-0" />
+          <span>{loadError}</span>
         </div>
       )}
 
@@ -1346,6 +1290,14 @@ export default function AdminDashboardPage() {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => handleCreateOrderFromInquiry(inq)}
+                        >
+                          <Receipt className="w-3.5 h-3.5" />
+                          Tạo đơn
+                        </Button>
                         {inq.status !== 'CONTACTED' && (
                           <Button
                             variant="outline"
@@ -1384,6 +1336,20 @@ export default function AdminDashboardPage() {
           )}
 
           {/* ============================================================== */}
+          {/* 5.5 ĐƠN HÀNG & CẤP LICENSE THỦ CÔNG (A3 + B6)                 */}
+          {/* ============================================================== */}
+          {activeSection === 'ORDERS' && (
+            <AdminOrdersPanel
+              bots={bots}
+              indicators={indicators}
+              signals={signals}
+              prefill={orderPrefill}
+              onClearPrefill={() => setOrderPrefill(null)}
+              onToast={setToastMsg}
+            />
+          )}
+
+          {/* ============================================================== */}
           {/* 6. THÔNG TIN KHÁCH HÀNG                                        */}
           {/* ============================================================== */}
           {activeSection === 'CUSTOMERS' && (
@@ -1418,6 +1384,7 @@ export default function AdminDashboardPage() {
                       <tr>
                         <th className="px-5 py-3.5">Khách hàng</th>
                         <th className="px-5 py-3.5">Email</th>
+                        <th className="px-5 py-3.5">SĐT</th>
                         <th className="px-5 py-3.5">Vai trò</th>
                         <th className="px-5 py-3.5">Ngày tham gia</th>
                         <th className="px-5 py-3.5 text-right">Thao tác</th>
@@ -1435,6 +1402,7 @@ export default function AdminDashboardPage() {
                             </div>
                           </td>
                           <td className="px-5 py-4 font-mono text-slate-600">{cust.email}</td>
+                          <td className="px-5 py-4 font-mono text-slate-600">{cust.phone || '—'}</td>
                           <td className="px-5 py-4">
                             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-sky-100 text-sky-800">
                               {cust.role}

@@ -16,8 +16,9 @@ import {
   InquiryStatus,
 } from '@/types';
 import { useAuthStore } from '@/store/useAuthStore';
+import { getApiBaseUrl } from '@/lib/api-url';
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+const BASE_URL = getApiBaseUrl();
 
 export const apiClient = axios.create({
   baseURL: BASE_URL,
@@ -232,13 +233,31 @@ export const signalsApi = {
 };
 
 export const ordersApi = {
+  getAll: () =>
+    apiClient.get<ApiResponse<Order[]>>('/orders'),
+
+  createManualOrder: (body: {
+    email: string;
+    productType: ProductType;
+    productId: string;
+    plan: 'MONTHLY_1' | 'MONTHLY_3' | 'YEARLY_1' | 'LIFETIME';
+    amount: number;
+    paymentMethod?: string;
+  }) => apiClient.post<ApiResponse<Order>>('/orders/manual', body),
+
+  updateStatus: (id: string, status: 'PENDING' | 'COMPLETED' | 'FAILED' | 'REFUNDED') =>
+    apiClient.patch<ApiResponse<Order>>(`/orders/${id}/status`, { status }),
+
+  delete: (id: string) =>
+    apiClient.delete<ApiResponse<{ id: string; message: string }>>(`/orders/${id}`),
+
   checkout: (body: {
     productType?: ProductType;
     botId?: string;
     indicatorId?: string;
     signalId?: string;
     paymentMethod: 'STRIPE' | 'VIETQR' | 'BANK_TRANSFER';
-  }) => apiClient.post<ApiResponse<{ order: Order; license?: License }>>('/orders/checkout', body),
+  }) => apiClient.post<ApiResponse<{ order: Order; license?: License | null }>>('/orders/checkout', body),
 
   getMyPurchases: () =>
     apiClient.get<ApiResponse<Order[]>>('/orders/my-purchases'),
